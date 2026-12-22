@@ -1,0 +1,23 @@
+{
+  "name": "rxcheck",
+  "version": "1.0.0",
+  "description": "Offline Medication Interaction, CYP450 Pathway & Caregiver Schedule Safety Analyzer",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "check": "node scripts/check.js",
+    "serve": "npx serve ."
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "medication",
+    "drug-interactions",
+    "cyp450",
+    "patient-safety",
+    "offline-first",
+    "pwa"
+  ]
+}

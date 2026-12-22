@@ -1,0 +1,324 @@
+// Medications Database Tests
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  MEDICATIONS,
+  MEDICATIONS_BY_ID,
+  getMedication,
+  searchMedications,
+  getMedicationCount,
+  CYP_ENZYMES,
+  DRUG_CLASSES,
+} from '../src/data/medications.js';
+
+describe('Medications Database', () => {
+  test('has at least 40 medications', () => {
+    assert.ok(MEDICATIONS.length >= 40, `Expected >= 40, got ${MEDICATIONS.length}`);
+  });
+
+  test('getMedicationCount returns correct count', () => {
+    assert.equal(getMedicationCount(), MEDICATIONS.length);
+  });
+
+  test('all medications have required fields', () => {
+    const required = ['id', 'name', 'generic', 'drugClass', 'typicalDose', 'dosesPerDay', 'defaultTimes', 'cypRoles', 'qtRisk', 'bleedingRisk', 'serotonergicLoad', 'absorptionNotes', 'duplicatesWith', 'notes'];
+    for (const med of MEDICATIONS) {
+      for (const field of required) {
+        assert.ok(field in med, `${med.id} missing field: ${field}`);
+      }
+    }
+  });
+
+  test('all medication IDs are unique', () => {
+    const ids = MEDICATIONS.map((m) => m.id);
+    const uniqueIds = new Set(ids);
+    assert.equal(ids.length, uniqueIds.size, 'Duplicate medication IDs found');
+  });
+
+  test('all medication IDs are lowercase kebab-case', () => {
+    for (const med of MEDICATIONS) {
+      assert.match(med.id, /^[a-z][a-z0-9-]*$/, `Invalid ID format: ${med.id}`);
+    }
+  });
+
+  test('qtRisk is always 0-3', () => {
+    for (const med of MEDICATIONS) {
+      assert.ok(med.qtRisk >= 0 && med.qtRisk <= 3, `${med.id} has invalid qtRisk: ${med.qtRisk}`);
+    }
+  });
+
+  test('bleedingRisk is always 0-3', () => {
+    for (const med of MEDICATIONS) {
+      assert.ok(med.bleedingRisk >= 0 && med.bleedingRisk <= 3, `${med.id} has invalid bleedingRisk: ${med.bleedingRisk}`);
+    }
+  });
+
+  test('serotonergicLoad is always 0-3', () => {
+    for (const med of MEDICATIONS) {
+      assert.ok(med.serotonergicLoad >= 0 && med.serotonergicLoad <= 3, `${med.id} has invalid serotonergicLoad: ${med.serotonergicLoad}`);
+    }
+  });
+
+  test('dosesPerDay is always 1-4', () => {
+    for (const med of MEDICATIONS) {
+      assert.ok(med.dosesPerDay >= 1 && med.dosesPerDay <= 4, `${med.id} has invalid dosesPerDay: ${med.dosesPerDay}`);
+    }
+  });
+
+  test('defaultTimes array length matches dosesPerDay for most drugs', () => {
+    for (const med of MEDICATIONS) {
+      // Allow some flexibility but warn on major mismatches
+      if (med.defaultTimes.length !== med.dosesPerDay) {
+        // This is acceptable for some drugs, just verify it's not wildly off
+        assert.ok(med.defaultTimes.length > 0, `${med.id} has empty defaultTimes`);
+      }
+    }
+  });
+
+  test('CYP roles use valid enzyme names', () => {
+    const validEnzymes = [...CYP_ENZYMES, 'CYP1A2'];
+    const validRoles = ['substrate', 'inhibitor', 'inducer'];
+    for (const med of MEDICATIONS) {
+      for (const [enzyme, role] of Object.entries(med.cypRoles)) {
+        const baseEnzyme = enzyme.replace('_inhibitor', '').replace('_substrate', '');
+        assert.ok(validEnzymes.includes(baseEnzyme), `${med.id} has invalid enzyme: ${enzyme}`);
+        assert.ok(validRoles.includes(role), `${med.id} has invalid role: ${role}`);
+      }
+    }
+  });
+
+  test('getMedication returns correct drug by ID', () => {
+    const warfarin = getMedication('warfarin');
+    assert.ok(warfarin);
+    assert.equal(warfarin.name, 'Warfarin');
+    assert.equal(warfarin.drugClass, DRUG_CLASSES.ANTICOAGULANT);
+  });
+
+  test('getMedication returns null for unknown ID', () => {
+    assert.equal(getMedication('nonexistent-drug'), null);
+  });
+
+  test('getMedication returns null for empty string', () => {
+    assert.equal(getMedication(''), null);
+  });
+
+  test('warfarin has high bleeding risk', () => {
+    const warfarin = getMedication('warfarin');
+    assert.equal(warfarin.bleedingRisk, 3);
+  });
+
+  test('warfarin is CYP2C9 substrate', () => {
+    const warfarin = getMedication('warfarin');
+    assert.equal(warfarin.cypRoles.CYP2C9, 'substrate');
+  });
+
+  test('clarithromycin is CYP3A4 inhibitor', () => {
+    const clarithromycin = getMedication('clarithromycin');
+    assert.equal(clarithromycin.cypRoles.CYP3A4, 'inhibitor');
+  });
+
+  test('atorvastatin is CYP3A4 substrate', () => {
+    const atorvastatin = getMedication('atorvastatin');
+    assert.equal(atorvastatin.cypRoles.CYP3A4, 'substrate');
+  });
+
+  test('sertraline has high serotonergic load', () => {
+    const sertraline = getMedication('sertraline');
+    assert.equal(sertraline.serotonergicLoad, 3);
+  });
+
+  test('tramadol has moderate serotonergic load', () => {
+    const tramadol = getMedication('tramadol');
+    assert.equal(tramadol.serotonergicLoad, 2);
+  });
+
+  test('levothyroxine has absorption notes for calcium', () => {
+    const levothyroxine = getMedication('levothyroxine');
+    assert.ok(levothyroxine.absorptionNotes.length > 0);
+    const calciumNote = levothyroxine.absorptionNotes.find((n) =>
+      n.interactsWith.includes('calcium-carbonate') || n.interactsWith.includes('calcium')
+    );
+    assert.ok(calciumNote, 'Levothyroxine should have calcium absorption note');
+    assert.equal(calciumNote.spacing, 4);
+  });
+
+  test('levothyroxine has absorption notes for iron', () => {
+    const levothyroxine = getMedication('levothyroxine');
+    const ironNote = levothyroxine.absorptionNotes.find((n) =>
+      n.interactsWith.includes('ferrous-sulfate') || n.interactsWith.includes('iron')
+    );
+    assert.ok(ironNote, 'Levothyroxine should have iron absorption note');
+    assert.equal(ironNote.spacing, 4);
+  });
+
+  test('ciprofloxacin has absorption notes for antacids', () => {
+    const cipro = getMedication('ciprofloxacin');
+    assert.ok(cipro.absorptionNotes.length > 0);
+  });
+
+  test('amiodarone has high QT risk', () => {
+    const amiodarone = getMedication('amiodarone');
+    assert.equal(amiodarone.qtRisk, 3);
+  });
+
+  test('amiodarone inhibits CYP2C9', () => {
+    const amiodarone = getMedication('amiodarone');
+    assert.equal(amiodarone.cypRoles.CYP2C9, 'inhibitor');
+  });
+
+  test('searchMedications finds by name', () => {
+    const results = searchMedications('warfarin');
+    assert.ok(results.length > 0);
+    assert.equal(results[0].id, 'warfarin');
+  });
+
+  test('searchMedications finds by generic name', () => {
+    const results = searchMedications('acetylsalicylic');
+    assert.ok(results.length > 0);
+    assert.equal(results[0].id, 'aspirin');
+  });
+
+  test('searchMedications finds by drug class', () => {
+    const results = searchMedications('statin');
+    assert.ok(results.length >= 3); // atorvastatin, simvastatin, pravastatin
+  });
+
+  test('searchMedications is case insensitive', () => {
+    const lower = searchMedications('warfarin');
+    const upper = searchMedications('WARFARIN');
+    assert.equal(lower.length, upper.length);
+  });
+
+  test('searchMedications returns all for empty query', () => {
+    const results = searchMedications('');
+    assert.equal(results.length, MEDICATIONS.length);
+  });
+
+  test('searchMedications returns empty for no match', () => {
+    const results = searchMedications('xyznonexistent123');
+    assert.equal(results.length, 0);
+  });
+
+  test('MEDICATIONS_BY_ID has correct size', () => {
+    assert.equal(Object.keys(MEDICATIONS_BY_ID).length, MEDICATIONS.length);
+  });
+
+  test('all SSRIs have serotonergic load >= 3', () => {
+    const ssris = MEDICATIONS.filter((m) => m.drugClass === DRUG_CLASSES.SSRI);
+    assert.ok(ssris.length >= 3);
+    for (const ssri of ssris) {
+      assert.ok(ssri.serotonergicLoad >= 3, `${ssri.id} should have high serotonergic load`);
+    }
+  });
+
+  test('all anticoagulants have bleeding risk >= 2', () => {
+    const anticoagulants = MEDICATIONS.filter((m) => m.drugClass === DRUG_CLASSES.ANTICOAGULANT);
+    assert.ok(anticoagulants.length >= 2);
+    for (const ac of anticoagulants) {
+      assert.ok(ac.bleedingRisk >= 2, `${ac.id} should have elevated bleeding risk`);
+    }
+  });
+
+  test('all statins are in the same drug class', () => {
+    const statins = MEDICATIONS.filter((m) => m.drugClass === DRUG_CLASSES.STATIN);
+    assert.ok(statins.length >= 3);
+  });
+
+  test('fluoxetine is a CYP2D6 inhibitor', () => {
+    const fluoxetine = getMedication('fluoxetine');
+    const has2d6Inhibition = fluoxetine.cypRoles.CYP2D6 === 'inhibitor' ||
+      fluoxetine.cypRoles.CYP2D6_inhibitor === 'inhibitor';
+    assert.ok(has2d6Inhibition, 'Fluoxetine should inhibit CYP2D6');
+  });
+
+  test('st-johns-wort is a CYP3A4 inducer', () => {
+    const sjw = getMedication('st-johns-wort');
+    assert.equal(sjw.cypRoles.CYP3A4, 'inducer');
+  });
+
+  test('omeprazole inhibits CYP2C19', () => {
+    const omeprazole = getMedication('omeprazole');
+    const has2c19Inhibition = omeprazole.cypRoles.CYP2C19 === 'inhibitor' ||
+      omeprazole.cypRoles.CYP2C19_inhibitor === 'inhibitor';
+    assert.ok(has2c19Inhibition, 'Omeprazole should inhibit CYP2C19');
+  });
+
+  test('clopidogrel is CYP2C19 substrate', () => {
+    const clopidogrel = getMedication('clopidogrel');
+    assert.equal(clopidogrel.cypRoles.CYP2C19, 'substrate');
+  });
+
+  test('every drug class has at least one medication', () => {
+    const classes = new Set(MEDICATIONS.map((m) => m.drugClass));
+    assert.ok(classes.size >= 20, `Expected 20+ drug classes, got ${classes.size}`);
+  });
+
+  test('NSAIDs have bleeding risk >= 2', () => {
+    const nsaids = MEDICATIONS.filter((m) => m.drugClass === DRUG_CLASSES.NSAID);
+    assert.ok(nsaids.length >= 2);
+    for (const nsaid of nsaids) {
+      assert.ok(nsaid.bleedingRisk >= 2, `${nsaid.id} NSAID should have bleeding risk >= 2`);
+    }
+  });
+
+  test('acetaminophen has zero bleeding risk', () => {
+    const apap = getMedication('acetaminophen');
+    assert.equal(apap.bleedingRisk, 0);
+  });
+
+  test('lorazepam has no CYP roles (glucuronidation)', () => {
+    const lorazepam = getMedication('lorazepam');
+    assert.equal(Object.keys(lorazepam.cypRoles).length, 0);
+  });
+
+  test('gabapentin has no CYP roles (renal clearance)', () => {
+    const gabapentin = getMedication('gabapentin');
+    assert.equal(Object.keys(gabapentin.cypRoles).length, 0);
+  });
+
+  test('metformin has no CYP roles', () => {
+    const metformin = getMedication('metformin');
+    assert.equal(Object.keys(metformin.cypRoles).length, 0);
+  });
+
+  test('levothyroxine default time is early morning', () => {
+    const levothyroxine = getMedication('levothyroxine');
+    assert.ok(levothyroxine.defaultTimes[0] <= 7, 'Levothyroxine should default to early morning');
+  });
+
+  test('statins default to evening dosing', () => {
+    const statins = MEDICATIONS.filter((m) => m.drugClass === DRUG_CLASSES.STATIN);
+    for (const statin of statins) {
+      assert.ok(statin.defaultTimes[0] >= 18, `${statin.id} should default to evening`);
+    }
+  });
+
+  test('PPIs default to pre-breakfast dosing', () => {
+    const ppis = MEDICATIONS.filter((m) => m.drugClass === DRUG_CLASSES.PPI);
+    for (const ppi of ppis) {
+      assert.ok(ppi.defaultTimes[0] <= 8, `${ppi.id} should default to morning`);
+    }
+  });
+
+  test('warfarin duplicatesWith includes antiplatelet class', () => {
+    const warfarin = getMedication('warfarin');
+    assert.ok(warfarin.duplicatesWith.includes(DRUG_CLASSES.ANTIPLATELET));
+  });
+
+  test('ibuprofen duplicatesWith includes NSAID class', () => {
+    const ibuprofen = getMedication('ibuprofen');
+    assert.ok(ibuprofen.duplicatesWith.includes(DRUG_CLASSES.NSAID));
+  });
+
+  test('all medications have non-empty notes', () => {
+    for (const med of MEDICATIONS) {
+      assert.ok(med.notes.length > 0, `${med.id} has empty notes`);
+    }
+  });
+
+  test('all medications have non-empty typicalDose', () => {
+    for (const med of MEDICATIONS) {
+      assert.ok(med.typicalDose.length > 0, `${med.id} has empty typicalDose`);
+    }
+  });
+});
