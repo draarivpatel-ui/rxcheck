@@ -20,11 +20,11 @@ export const PATIENT_PRESETS = [
     ],
     expectedFindings: {
       majorCount: 0,
-      moderateCount: 3,
+      moderateCount: 1,
+      minorCount: 1,
       keyInteractions: [
-        'Furosemide + Lisinopril (additive hypotension)',
-        'Furosemide + Metformin-like renal concerns',
-        'Atorvastatin timing (evening dose)',
+        'Warfarin + Acetaminophen (INR elevation with high-dose acetaminophen - Moderate)',
+        'Lisinopril + Furosemide (additive hypotension - Minor)',
       ],
       cumulativeRisk: {
         bleeding: 'moderate',
@@ -32,38 +32,39 @@ export const PATIENT_PRESETS = [
         serotonergic: 'none',
       },
     },
-    demoScript: 'This 72-year-old takes 6 daily medications. RxCheck identifies the additive blood pressure effects of lisinopril and furosemide, flags the bleeding risk from warfarin, and generates a schedule that separates interacting drugs appropriately.',
+    demoScript: 'This 72-year-old takes 6 daily medications. RxCheck identifies the additive blood pressure effects of lisinopril and furosemide, flags the INR elevation risk from combining warfarin with acetaminophen, and generates a schedule that separates interacting drugs appropriately.',
   },
   {
     id: 'post-surgery-anticoagulant',
     name: 'Post-Surgery Pain + Anticoagulant',
-    description: '58-year-old recovering from knee replacement surgery. Takes apixaban for DVT prophylaxis and needs pain management. High bleeding risk scenario.',
+    description: '58-year-old recovering from knee replacement surgery. Takes apixaban for DVT prophylaxis, oxycodone for pain, and lorazepam for post-op anxiety and sleep. High risk scenario: opioid + benzodiazepine combination carries an FDA boxed warning.',
     age: 58,
     avatar: 'PS',
     color: '#c0392b',
-    conditions: ['Post-Op Knee Replacement', 'DVT Prophylaxis', 'Pain Management'],
+    conditions: ['Post-Op Knee Replacement', 'DVT Prophylaxis', 'Pain Management', 'Post-Op Anxiety'],
     medications: [
       'apixaban',
       'oxycodone',
+      'lorazepam',
       'acetaminophen',
       'ondansetron',
-      'docusate', // Will be mapped to a known drug
-    ].filter((id) => id !== 'docusate'), // Remove unknown drug
+    ],
     expectedFindings: {
       majorCount: 1,
-      moderateCount: 2,
+      moderateCount: 0,
+      minorCount: 0,
       keyInteractions: [
-        'Apixaban + Oxycodone (CNS/respiratory depression - MAJOR)',
+        'Oxycodone + Lorazepam (opioid + benzodiazepine - FDA boxed warning, MAJOR)',
         'Apixaban bleeding risk (cumulative)',
-        'Ondansetron QT risk',
+        'Ondansetron QT risk (cumulative)',
       ],
       cumulativeRisk: {
-        bleeding: 'high',
-        qt: 'moderate',
+        bleeding: 'moderate',
+        qt: 'low',
         serotonergic: 'low',
       },
     },
-    demoScript: 'Post-surgical patient on apixaban (blood thinner) needs pain control. RxCheck flags the MAJOR interaction between apixaban and oxycodone - the FDA boxed warning combination. The schedule optimizer ensures ondansetron is spaced appropriately and acetaminophen dosing stays within safe limits.',
+    demoScript: 'Post-surgical patient on apixaban (blood thinner) needs pain control and anxiety management. RxCheck flags the MAJOR interaction between oxycodone and lorazepam - the FDA boxed warning combination for profound sedation and respiratory depression. The schedule optimizer and cumulative risk gauges help caregivers understand the full risk picture.',
   },
   {
     id: 'cold-flu-ssri',
@@ -83,15 +84,14 @@ export const PATIENT_PRESETS = [
     ],
     expectedFindings: {
       majorCount: 1,
-      moderateCount: 2,
+      moderateCount: 0,
+      minorCount: 0,
       keyInteractions: [
         'Sertraline + Dextromethorphan (serotonin syndrome - MAJOR)',
-        'Sertraline + Diphenhydramine (additive serotonergic/CNS)',
-        'Duplicate antihistamine/analgesic concerns',
       ],
       cumulativeRisk: {
         bleeding: 'low',
-        qt: 'low',
+        qt: 'moderate',
         serotonergic: 'high',
       },
     },
@@ -115,6 +115,7 @@ export const PATIENT_PRESETS = [
     expectedFindings: {
       majorCount: 0,
       moderateCount: 3,
+      minorCount: 0,
       keyInteractions: [
         'Levothyroxine + Calcium (absorption - 4hr spacing needed)',
         'Levothyroxine + Iron (absorption - 4hr spacing needed)',
@@ -163,14 +164,22 @@ export const GUIDED_DEMO_STEPS = [
   },
   {
     step: 5,
+    title: 'Load the Thyroid Preset',
+    description: 'Now load the "Thyroid + Supplements" preset. This 45-year-old takes levothyroxine with calcium, iron, and a PPI - a classic absorption conflict scenario. Watch as RxCheck flags all three levothyroxine absorption interactions.',
+    action: 'load-preset',
+    presetId: 'thyroid-supplements',
+    highlight: '#preset-thyroid-supplements',
+  },
+  {
+    step: 6,
     title: 'Generate a Safe Schedule',
-    description: 'Click the Schedule tab. RxCheck automatically generates a 24-hour timeline that spaces interacting medications. For the thyroid preset, watch how levothyroxine is placed at 6 AM with calcium and iron moved 4+ hours away.',
+    description: 'Click the Schedule tab. RxCheck automatically generates a 24-hour timeline that spaces interacting medications. Watch how levothyroxine is placed at 6 AM on an empty stomach, with calcium and iron moved 4+ hours away to ensure optimal absorption.',
     action: 'click-tab',
     tabId: 'schedule',
     highlight: '#tab-schedule',
   },
   {
-    step: 6,
+    step: 7,
     title: 'Export & Share',
     description: 'Export the schedule as CSV for spreadsheets, JSON for developers, or a printable caregiver sheet. Everything works offline - no internet required. RxCheck: medication safety that respects your privacy.',
     action: 'observe',

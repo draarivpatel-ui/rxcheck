@@ -241,8 +241,8 @@ describe('Thyroid + Supplements Preset', () => {
 });
 
 describe('Guided Demo Steps', () => {
-  test('has exactly 6 steps', () => {
-    assert.equal(GUIDED_DEMO_STEPS.length, 6);
+  test('has exactly 7 steps', () => {
+    assert.equal(GUIDED_DEMO_STEPS.length, 7);
   });
 
   test('all steps have required fields', () => {
@@ -254,7 +254,7 @@ describe('Guided Demo Steps', () => {
     }
   });
 
-  test('steps are numbered 1-6 sequentially', () => {
+  test('steps are numbered 1-7 sequentially', () => {
     for (let i = 0; i < GUIDED_DEMO_STEPS.length; i++) {
       assert.equal(GUIDED_DEMO_STEPS[i].step, i + 1);
     }
@@ -280,7 +280,7 @@ describe('Guided Demo Steps', () => {
 
   test('getDemoSteps returns all steps', () => {
     const steps = getDemoSteps();
-    assert.equal(steps.length, 6);
+    assert.equal(steps.length, 7);
   });
 
   test('valid action types are used', () => {
@@ -306,6 +306,91 @@ describe('Guided Demo Steps', () => {
         assert.ok(validPresets.includes(step.presetId), `Step ${step.step} has invalid presetId: ${step.presetId}`);
       }
     }
+  });
+});
+
+describe('Preset expectedFindings Match Engine Output', () => {
+  test('every preset expectedFindings majorCount matches engine', () => {
+    for (const preset of PATIENT_PRESETS) {
+      const result = analyzeInteractions(preset.medications);
+      assert.equal(
+        preset.expectedFindings.majorCount,
+        result.summary.major,
+        `Preset ${preset.id}: expected majorCount ${preset.expectedFindings.majorCount} but engine returned ${result.summary.major}`
+      );
+    }
+  });
+
+  test('every preset expectedFindings moderateCount matches engine', () => {
+    for (const preset of PATIENT_PRESETS) {
+      const result = analyzeInteractions(preset.medications);
+      assert.equal(
+        preset.expectedFindings.moderateCount,
+        result.summary.moderate,
+        `Preset ${preset.id}: expected moderateCount ${preset.expectedFindings.moderateCount} but engine returned ${result.summary.moderate}`
+      );
+    }
+  });
+
+  test('every preset expectedFindings minorCount matches engine', () => {
+    for (const preset of PATIENT_PRESETS) {
+      const result = analyzeInteractions(preset.medications);
+      assert.equal(
+        preset.expectedFindings.minorCount,
+        result.summary.minor,
+        `Preset ${preset.id}: expected minorCount ${preset.expectedFindings.minorCount} but engine returned ${result.summary.minor}`
+      );
+    }
+  });
+
+  test('every preset expectedFindings cumulativeRisk matches engine', () => {
+    for (const preset of PATIENT_PRESETS) {
+      const result = analyzeInteractions(preset.medications);
+      const expected = preset.expectedFindings.cumulativeRisk;
+      assert.equal(
+        expected.bleeding,
+        result.cumulativeRisk.bleeding.level,
+        `Preset ${preset.id}: bleeding risk mismatch`
+      );
+      assert.equal(
+        expected.qt,
+        result.cumulativeRisk.qt.level,
+        `Preset ${preset.id}: qt risk mismatch`
+      );
+      assert.equal(
+        expected.serotonergic,
+        result.cumulativeRisk.serotonergic.level,
+        `Preset ${preset.id}: serotonergic risk mismatch`
+      );
+    }
+  });
+
+  test('post-surgery preset includes lorazepam (FDA boxed warning pair)', () => {
+    const preset = getPreset('post-surgery-anticoagulant');
+    assert.ok(preset.medications.includes('oxycodone'), 'Should include oxycodone');
+    assert.ok(preset.medications.includes('lorazepam'), 'Should include lorazepam for FDA boxed warning interaction');
+    const result = analyzeInteractions(preset.medications);
+    const hasOpioidBenzo = result.interactions.some(
+      (i) =>
+        ((i.drugA === 'oxycodone' && i.drugB === 'lorazepam') ||
+         (i.drugA === 'lorazepam' && i.drugB === 'oxycodone')) &&
+        i.severity === 'Major'
+    );
+    assert.ok(hasOpioidBenzo, 'Should detect oxycodone + lorazepam MAJOR interaction');
+  });
+
+  test('demo step 5 loads thyroid preset', () => {
+    const step5 = GUIDED_DEMO_STEPS[4];
+    assert.equal(step5.action, 'load-preset');
+    assert.equal(step5.presetId, 'thyroid-supplements');
+  });
+
+  test('demo step 6 switches to schedule tab after thyroid preset is loaded', () => {
+    const step5 = GUIDED_DEMO_STEPS[4];
+    const step6 = GUIDED_DEMO_STEPS[5];
+    assert.equal(step5.presetId, 'thyroid-supplements');
+    assert.equal(step6.action, 'click-tab');
+    assert.equal(step6.tabId, 'schedule');
   });
 });
 

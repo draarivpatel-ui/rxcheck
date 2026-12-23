@@ -4,6 +4,7 @@ Offline Medication Interaction, CYP450 Pathway & Caregiver Schedule Safety Analy
 
 Live App: https://aariv.xyz/rxcheck/
 Repository: https://github.com/draarivpatel-ui/rxcheck
+Demo Video: https://youtu.be/FacbIybp--M
 
 ## What It Does
 
@@ -12,8 +13,9 @@ RxCheck is a zero-backend, offline-first static web app that analyzes medication
 ## Features
 
 ### Medication Database
-- 50 common OTC and prescription medications
-- CYP450 substrate/inhibitor/inducer roles for CYP3A4, CYP2D6, CYP2C9, CYP2C19
+- 54 common OTC and prescription medications
+- CYP450 substrate/inhibitor/inducer roles for CYP3A4, CYP2D6, CYP2C9, CYP2C19, CYP1A2
+- Supports multiple roles per enzyme (e.g., fluoxetine is both a CYP2D6 substrate and inhibitor)
 - QT prolongation risk scoring (0 to 3)
 - Bleeding risk scoring (0 to 3)
 - Serotonergic load scoring (0 to 3)
@@ -26,6 +28,7 @@ RxCheck is a zero-backend, offline-first static web app that analyzes medication
 - Actionable "Ask your pharmacist" prompts
 - Duplicate therapy detection
 - Cumulative risk scoring across QT, bleeding, and serotonergic dimensions
+- CYP450 enzyme-mediated interaction detection (inhibition and induction)
 
 ### 24-Hour Dosing & Spacing Optimizer
 - Detects absorption conflicts (levothyroxine + calcium/iron, fluoroquinolones + antacids, etc.)
@@ -39,15 +42,17 @@ RxCheck is a zero-backend, offline-first static web app that analyzes medication
 - Interactive SVG visualization of drug interactions
 - Color-coded nodes: substrates (blue), inhibitors (red), inducers (amber)
 - Edge thickness indicates interaction severity
+- CYP450 enzyme-mediated edges shown as dashed lines with enzyme labels
+- Enzyme role badges displayed under each node
 
 ### Patient Presets
 1. Senior Polypharmacy: 72-year-old with hypertension, atrial fibrillation, osteoarthritis, and hyperlipidemia
-2. Post-Surgery Pain + Anticoagulant: 58-year-old on apixaban with post-op pain management
+2. Post-Surgery Pain + Anticoagulant: 58-year-old on apixaban with oxycodone and lorazepam (FDA boxed warning combination)
 3. Cold/Flu OTC + SSRI: 34-year-old on sertraline with over-the-counter cold medications
 4. Thyroid + Supplements: 45-year-old on levothyroxine with calcium, iron, and PPI
 
 ### Guided Judge Demo
-Six-step interactive walkthrough that loads a preset, highlights interactions, explores the CYP450 network, generates a schedule, and demonstrates export functions.
+Seven-step interactive walkthrough that loads presets, highlights interactions, explores the CYP450 network, generates a schedule, and demonstrates export functions. Every step shows real live findings from the loaded preset.
 
 ## Technology
 
@@ -61,9 +66,12 @@ Six-step interactive walkthrough that loads a preset, highlights interactions, e
 
 ## Testing
 
-- 259 deterministic unit tests
+- 281 deterministic unit tests
 - Test runner: `node --test tests/`
-- Coverage: medication database, interaction engine, scheduling optimizer, export functions, patient presets, guided demo
+- Coverage: medication database, interaction engine, scheduling optimizer, export functions, patient presets, guided demo, CYP450 pathway analysis
+- Regression tests assert every preset's expected findings exactly match engine output
+- Regression tests assert every interaction rule references only existing medication IDs
+- Regression tests assert all defaultTimes hours are in valid 0-23 range
 
 ### Run Tests
 
@@ -90,8 +98,8 @@ rxcheck/
   package.json            NPM scripts for test and check
   src/
     data/
-      medications.js      50-medication clinical database
-      presets.js          4 patient presets + 6-step demo
+      medications.js      54-medication clinical database
+      presets.js          4 patient presets + 7-step demo
     engine/
       interactions.js     Pairwise and multi-drug interaction analyzer
       scheduler.js        24-hour dosing and spacing optimizer
@@ -107,13 +115,21 @@ rxcheck/
     check.js              Pre-submission validation script
 ```
 
+## Clinical References
+
+Interaction rules, CYP450 roles, and severity classifications were curated from publicly available sources:
+
+- FDA Drug Labeling and DailyMed (https://dailymed.nlm.nih.gov/dailymed/) for boxed warnings, contraindications, and drug interaction sections
+- Indiana University Flockhart CYP450 Interaction Table (https://drug-interactions.medicine.iu.edu/) for substrate, inhibitor, and inducer classifications
+- FDA Drug Development and Drug Interactions guidance for CYP450-mediated interaction mechanisms
+
 ## Medical Disclaimer
 
 RxCheck is an educational tool only. It is not medical advice, diagnosis, or treatment. Always consult your pharmacist or healthcare provider before making any medication decisions. Do not stop or change medications based on this tool.
 
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance as part of GenHacks 2026. The AI assistant helped with code generation, test writing, and documentation. All clinical content was curated from publicly available drug interaction references. The deterministic engine, database, and all decision logic were designed and verified by the development team.
+This project was developed with AI assistance as part of GenHacks 2026. The AI assistant helped with code generation, test writing, and documentation. All clinical content was curated from publicly available drug interaction references. The deterministic engine, database, and all decision logic were designed by a solo developer and verified by an automated test suite of 281 deterministic unit tests.
 
 ## License
 

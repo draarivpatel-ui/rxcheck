@@ -451,7 +451,7 @@ function renderNetwork() {
     };
   });
 
-  // Build edges from interactions
+  // Build edges from pairwise rule interactions
   const edges = [];
   for (const interaction of result.interactions) {
     const source = nodes.find((n) => n.id === interaction.drugA);
@@ -462,16 +462,34 @@ function renderNetwork() {
         target,
         severity: interaction.severity,
         mechanism: interaction.mechanism,
+        edgeType: 'rule',
       });
     }
   }
 
-  // Determine node colors based on CYP roles
+  // Build edges from CYP450 enzyme interactions
+  for (const cyp of result.cypInteractions) {
+    const sourceId = cyp.inhibitor || cyp.inducer;
+    const source = nodes.find((n) => n.id === sourceId);
+    const target = nodes.find((n) => n.id === cyp.substrate);
+    if (source && target) {
+      edges.push({
+        source,
+        target,
+        severity: cyp.severity,
+        mechanism: cyp.mechanism,
+        edgeType: 'cyp',
+        enzyme: cyp.enzyme,
+      });
+    }
+  }
+
+  // Determine node colors based on CYP roles (array-based)
   function getNodeColor(drug) {
-    const roles = Object.values(drug.cypRoles);
-    if (roles.includes('inhibitor')) return '#ef4444';
-    if (roles.includes('inducer')) return '#f59e0b';
-    if (roles.includes('substrate')) return '#3b82f6';
+    const allRoles = Object.values(drug.cypRoles).flat();
+    if (allRoles.includes('inhibitor')) return '#ef4444';
+    if (allRoles.includes('inducer')) return '#f59e0b';
+    if (allRoles.includes('substrate')) return '#3b82f6';
     return '#9ca3af';
   }
 
@@ -491,25 +509,48 @@ function renderNetwork() {
 
   // Draw edges
   for (const edge of edges) {
+    const isCyp = edge.edgeType === 'cyp';
+    const dashArray = isCyp ? ' stroke-dasharray="6,3"' : '';
+    const titleText = isCyp
+      ? `${edge.source.name} --[${edge.enzyme}]--> ${edge.target.name}: ${edge.severity} (CYP450)`
+      : `${edge.source.name} + ${edge.target.name}: ${edge.severity}`;
     svg += `<line 
       x1="${edge.source.x}" y1="${edge.source.y}" 
       x2="${edge.target.x}" y2="${edge.target.y}"
       stroke="${getEdgeColor(edge.severity)}" 
       stroke-width="${getEdgeWidth(edge.severity)}"
-      stroke-opacity="0.6"
+      stroke-opacity="0.6"${dashArray}
     >
-      <title>${edge.source.name} + ${edge.target.name}: ${edge.severity}</title>
+      <title>${titleText}</title>
     </line>`;
+
+    // Add enzyme label at midpoint for CYP edges
+    if (isCyp && edge.enzyme) {
+      const midX = (edge.source.x + edge.target.x) / 2;
+      const midY = (edge.source.y + edge.target.y) / 2;
+      svg += `<text x="${midX}" y="${midY - 4}" text-anchor="middle" font-size="9" font-weight="600" fill="var(--color-text-muted)" opacity="0.8">${edge.enzyme}</text>`;
+    }
   }
 
   // Draw nodes
   for (const node of nodes) {
     const color = getNodeColor(node.drug);
+    // Build enzyme role badges
+    const enzymeBadges = [];
+    for (const [enzyme, roles] of Object.entries(node.drug.cypRoles)) {
+      for (const role of roles) {
+        const shortEnzyme = enzyme.replace('CYP', '');
+        const roleInitial = role === 'inhibitor' ? 'I' : role === 'inducer' ? 'D' : 'S';
+        enzymeBadges.push(`${shortEnzyme}${roleInitial}`);
+      }
+    }
+    const badgeText = enzymeBadges.length > 0 ? enzymeBadges.join(' ') : '';
     svg += `
       <g class="network-node">
         <circle cx="${node.x}" cy="${node.y}" r="28" fill="${color}" fill-opacity="0.15" stroke="${color}" stroke-width="2"/>
         <text x="${node.x}" y="${node.y + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--color-text)">${truncateName(node.name, 10)}</text>
-        <title>${node.name} (${node.drug.drugClass})</title>
+        ${badgeText ? `<text x="${node.x}" y="${node.y + 40}" text-anchor="middle" font-size="8" fill="var(--color-text-muted)">${badgeText}</text>` : ''}
+        <title>${node.name} (${node.drug.drugClass})${badgeText ? ' - CYP: ' + badgeText : ''}</title>
       </g>
     `;
   }

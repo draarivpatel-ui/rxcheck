@@ -2,7 +2,7 @@
 // Pure deterministic JavaScript. Zero external dependencies.
 // Educational reference only. Not medical advice.
 
-import { MEDICATIONS_BY_ID, getMedication, DRUG_CLASSES } from '../data/medications.js';
+import { MEDICATIONS_BY_ID, getMedication, DRUG_CLASSES, CYP_ENZYMES } from '../data/medications.js';
 
 export const SEVERITY = {
   MAJOR: 'Major',
@@ -497,9 +497,6 @@ const INTERACTION_RULES = [
   },
 ];
 
-// Additional drug entries referenced in rules but defined here for completeness
-// (amlodipine, esomeprazole, cimetidine are added to the rules above)
-
 /**
  * Normalize a pair key so [a,b] and [b,a] produce the same key
  */
@@ -640,12 +637,16 @@ export function analyzeCYPInteractions(drugIds) {
       const inhibitor = drugs[i];
       const substrate = drugs[j];
 
-      // Check each enzyme
-      for (const enzyme of ['CYP3A4', 'CYP2D6', 'CYP2C9', 'CYP2C19']) {
-        const inhibitorRole = inhibitor.cypRoles[enzyme] || inhibitor.cypRoles[`${enzyme}_inhibitor`];
-        const substrateRole = substrate.cypRoles[enzyme] || substrate.cypRoles[`${enzyme}_substrate`];
+      // Check each enzyme (including CYP1A2)
+      for (const enzyme of CYP_ENZYMES) {
+        const inhibitorRoles = inhibitor.cypRoles[enzyme] || [];
+        const substrateRoles = substrate.cypRoles[enzyme] || [];
 
-        if (inhibitorRole === 'inhibitor' && substrateRole === 'substrate') {
+        const isInhibitor = inhibitorRoles.includes('inhibitor');
+        const isInducer = inhibitorRoles.includes('inducer');
+        const isSubstrate = substrateRoles.includes('substrate');
+
+        if (isInhibitor && isSubstrate) {
           // Check if this pair already has a specific rule
           const existingRule = getInteractionRule(inhibitor.id, substrate.id);
           if (!existingRule || !existingRule.tags.includes('cyp')) {
@@ -663,7 +664,7 @@ export function analyzeCYPInteractions(drugIds) {
           }
         }
 
-        if (inhibitorRole === 'inducer' && substrateRole === 'substrate') {
+        if (isInducer && isSubstrate) {
           const existingRule = getInteractionRule(inhibitor.id, substrate.id);
           if (!existingRule || !existingRule.tags.includes('cyp')) {
             interactions.push({

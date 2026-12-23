@@ -350,7 +350,7 @@ export function generateSchedule(drugIds, options = {}) {
         instructions.push('Take with vitamin C for better absorption');
         instructions.push('May cause constipation');
       }
-      if (drug.drugClass === 'Calcium' || drug.drugClass === 'Mineral Supplement') {
+      if (drug.drugClass === 'Calcium Supplement' || drug.drugClass === 'Iron Supplement') {
         instructions.push('Take with food');
       }
 

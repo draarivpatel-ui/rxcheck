@@ -75,14 +75,60 @@ describe('Medications Database', () => {
     }
   });
 
-  test('CYP roles use valid enzyme names', () => {
-    const validEnzymes = [...CYP_ENZYMES, 'CYP1A2'];
+  test('CYP roles use valid enzyme names and array values', () => {
     const validRoles = ['substrate', 'inhibitor', 'inducer'];
     for (const med of MEDICATIONS) {
-      for (const [enzyme, role] of Object.entries(med.cypRoles)) {
-        const baseEnzyme = enzyme.replace('_inhibitor', '').replace('_substrate', '');
-        assert.ok(validEnzymes.includes(baseEnzyme), `${med.id} has invalid enzyme: ${enzyme}`);
-        assert.ok(validRoles.includes(role), `${med.id} has invalid role: ${role}`);
+      for (const [enzyme, roles] of Object.entries(med.cypRoles)) {
+        assert.ok(CYP_ENZYMES.includes(enzyme), `${med.id} has invalid enzyme: ${enzyme}`);
+        assert.ok(Array.isArray(roles), `${med.id} cypRoles.${enzyme} should be an array`);
+        for (const role of roles) {
+          assert.ok(validRoles.includes(role), `${med.id} has invalid role: ${role}`);
+        }
+      }
+    }
+  });
+
+  test('CYP_ENZYMES includes CYP1A2', () => {
+    assert.ok(CYP_ENZYMES.includes('CYP1A2'), 'CYP1A2 should be in CYP_ENZYMES');
+  });
+
+  test('all defaultTimes hours are in valid 0-23 range', () => {
+    for (const med of MEDICATIONS) {
+      for (const hour of med.defaultTimes) {
+        assert.ok(hour >= 0 && hour <= 23, `${med.id} has invalid hour ${hour} in defaultTimes`);
+        assert.ok(Number.isInteger(hour), `${med.id} has non-integer hour ${hour}`);
+      }
+    }
+  });
+
+  test('no medication has undefined drugClass', () => {
+    for (const med of MEDICATIONS) {
+      assert.ok(med.drugClass !== undefined && med.drugClass !== null, `${med.id} has undefined drugClass`);
+      assert.ok(typeof med.drugClass === 'string' && med.drugClass.length > 0, `${med.id} has empty drugClass`);
+    }
+  });
+
+  test('CALCIUM and IRON drug classes are distinct', () => {
+    assert.notEqual(DRUG_CLASSES.CALCIUM, DRUG_CLASSES.IRON, 'Calcium and Iron should have distinct class names');
+  });
+
+  test('ANTIBIOTIC_TETRACYCLINE is defined and used correctly', () => {
+    assert.ok(DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE, 'ANTIBIOTIC_TETRACYCLINE should be defined');
+    assert.equal(DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE, 'Tetracycline Antibiotic');
+    // Verify no absorptionNotes have undefined entries
+    for (const med of MEDICATIONS) {
+      for (const note of med.absorptionNotes) {
+        for (const target of note.interactsWith) {
+          assert.ok(target !== undefined && target !== null, `${med.id} has undefined in absorptionNotes.interactsWith`);
+        }
+      }
+    }
+  });
+
+  test('no cypRoles use legacy suffixed keys', () => {
+    for (const med of MEDICATIONS) {
+      for (const key of Object.keys(med.cypRoles)) {
+        assert.ok(!key.includes('_'), `${med.id} uses legacy suffixed cypRoles key: ${key}`);
       }
     }
   });
@@ -109,17 +155,17 @@ describe('Medications Database', () => {
 
   test('warfarin is CYP2C9 substrate', () => {
     const warfarin = getMedication('warfarin');
-    assert.equal(warfarin.cypRoles.CYP2C9, 'substrate');
+    assert.ok(warfarin.cypRoles.CYP2C9.includes('substrate'));
   });
 
   test('clarithromycin is CYP3A4 inhibitor', () => {
     const clarithromycin = getMedication('clarithromycin');
-    assert.equal(clarithromycin.cypRoles.CYP3A4, 'inhibitor');
+    assert.ok(clarithromycin.cypRoles.CYP3A4.includes('inhibitor'));
   });
 
   test('atorvastatin is CYP3A4 substrate', () => {
     const atorvastatin = getMedication('atorvastatin');
-    assert.equal(atorvastatin.cypRoles.CYP3A4, 'substrate');
+    assert.ok(atorvastatin.cypRoles.CYP3A4.includes('substrate'));
   });
 
   test('sertraline has high serotonergic load', () => {
@@ -163,7 +209,7 @@ describe('Medications Database', () => {
 
   test('amiodarone inhibits CYP2C9', () => {
     const amiodarone = getMedication('amiodarone');
-    assert.equal(amiodarone.cypRoles.CYP2C9, 'inhibitor');
+    assert.ok(amiodarone.cypRoles.CYP2C9.includes('inhibitor'));
   });
 
   test('searchMedications finds by name', () => {
@@ -224,28 +270,37 @@ describe('Medications Database', () => {
     assert.ok(statins.length >= 3);
   });
 
-  test('fluoxetine is a CYP2D6 inhibitor', () => {
+  test('fluoxetine is both CYP2D6 substrate AND inhibitor', () => {
     const fluoxetine = getMedication('fluoxetine');
-    const has2d6Inhibition = fluoxetine.cypRoles.CYP2D6 === 'inhibitor' ||
-      fluoxetine.cypRoles.CYP2D6_inhibitor === 'inhibitor';
-    assert.ok(has2d6Inhibition, 'Fluoxetine should inhibit CYP2D6');
+    assert.ok(fluoxetine.cypRoles.CYP2D6.includes('substrate'), 'Fluoxetine should be a CYP2D6 substrate');
+    assert.ok(fluoxetine.cypRoles.CYP2D6.includes('inhibitor'), 'Fluoxetine should be a CYP2D6 inhibitor');
   });
 
   test('st-johns-wort is a CYP3A4 inducer', () => {
     const sjw = getMedication('st-johns-wort');
-    assert.equal(sjw.cypRoles.CYP3A4, 'inducer');
+    assert.ok(sjw.cypRoles.CYP3A4.includes('inducer'));
   });
 
-  test('omeprazole inhibits CYP2C19', () => {
+  test('omeprazole is both CYP2C19 substrate AND inhibitor', () => {
     const omeprazole = getMedication('omeprazole');
-    const has2c19Inhibition = omeprazole.cypRoles.CYP2C19 === 'inhibitor' ||
-      omeprazole.cypRoles.CYP2C19_inhibitor === 'inhibitor';
-    assert.ok(has2c19Inhibition, 'Omeprazole should inhibit CYP2C19');
+    assert.ok(omeprazole.cypRoles.CYP2C19.includes('substrate'), 'Omeprazole should be a CYP2C19 substrate');
+    assert.ok(omeprazole.cypRoles.CYP2C19.includes('inhibitor'), 'Omeprazole should be a CYP2C19 inhibitor');
   });
 
   test('clopidogrel is CYP2C19 substrate', () => {
     const clopidogrel = getMedication('clopidogrel');
-    assert.equal(clopidogrel.cypRoles.CYP2C19, 'substrate');
+    assert.ok(clopidogrel.cypRoles.CYP2C19.includes('substrate'));
+  });
+
+  test('ciprofloxacin is CYP1A2 inhibitor', () => {
+    const cipro = getMedication('ciprofloxacin');
+    assert.ok(cipro.cypRoles.CYP1A2.includes('inhibitor'), 'Ciprofloxacin should inhibit CYP1A2');
+  });
+
+  test('clarithromycin is both CYP3A4 inhibitor AND substrate', () => {
+    const clarithromycin = getMedication('clarithromycin');
+    assert.ok(clarithromycin.cypRoles.CYP3A4.includes('inhibitor'));
+    assert.ok(clarithromycin.cypRoles.CYP3A4.includes('substrate'));
   });
 
   test('every drug class has at least one medication', () => {
