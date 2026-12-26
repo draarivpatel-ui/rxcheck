@@ -538,10 +538,10 @@ describe('Complex Schedule Scenarios', () => {
   });
 });
 
-describe('Metabolic CYP450 Interactions Not Resolved by Timing', () => {
+describe('Non-Timing Major Interactions Not Resolved by Timing', () => {
   test('omeprazole + clopidogrel produces zero absorption conflicts', () => {
     const conflicts = detectAbsorptionConflicts(['omeprazole', 'clopidogrel']);
-    assert.equal(conflicts.length, 0, 'Metabolic CYP2C19 interaction must not be treated as an absorption spacing conflict');
+    assert.equal(conflicts.length, 0, 'CYP2C19 interaction must not be treated as an absorption spacing conflict');
   });
 
   test('omeprazole + clopidogrel schedule surfaces active non-timing MAJOR warning', () => {
@@ -549,14 +549,80 @@ describe('Metabolic CYP450 Interactions Not Resolved by Timing', () => {
     assert.equal(result.conflicts.length, 0);
     assert.ok(result.nonTimingMajorInteractions.length >= 1);
     assert.equal(result.nonTimingWarning, NON_TIMING_WARNING_TEXT);
-    assert.ok(result.nonTimingWarning.includes('Timing separation cannot resolve metabolic interactions'));
+    assert.ok(result.nonTimingWarning.includes('Timing separation cannot resolve this interaction'));
 
     const json = JSON.parse(scheduleToJSON(result));
     assert.ok(json.nonTimingMajorInteractions.length >= 1);
     assert.equal(json.nonTimingWarning, NON_TIMING_WARNING_TEXT);
 
     const html = scheduleToPrintableHTML(result);
-    assert.ok(html.includes('Timing separation cannot resolve metabolic interactions'));
+    assert.ok(html.includes('Timing separation cannot resolve this interaction'));
+  });
+
+  test('omeprazole + clopidogrel: timingResolved is true but clinicallyClear is false', () => {
+    const result = generateSchedule(['omeprazole', 'clopidogrel']);
+    assert.equal(result.timingResolved, true, 'No timing conflicts should remain');
+    assert.equal(result.clinicallyClear, false, 'Active major non-timing interaction must block clinicallyClear');
+    assert.equal(result.success, false, 'success must not be unqualified true when major non-timing warnings exist');
+    assert.ok(result.nonTimingMajorInteractions.length >= 1);
+  });
+
+  test('warfarin + aspirin: warning text does not say metabolic (bleeding mechanism)', () => {
+    const result = generateSchedule(['warfarin', 'aspirin']);
+    assert.ok(result.nonTimingMajorInteractions.length >= 1);
+    assert.ok(result.nonTimingWarning);
+    assert.ok(!result.nonTimingWarning.toLowerCase().includes('metabolic'), 'Warfarin+aspirin is a bleeding interaction, must not be labeled metabolic');
+    assert.equal(result.clinicallyClear, false);
+    assert.equal(result.success, false);
+  });
+
+  test('oxycodone + lorazepam: warning text does not say metabolic (CNS/respiratory mechanism)', () => {
+    const result = generateSchedule(['oxycodone', 'lorazepam']);
+    assert.ok(result.nonTimingMajorInteractions.length >= 1);
+    assert.ok(result.nonTimingWarning);
+    assert.ok(!result.nonTimingWarning.toLowerCase().includes('metabolic'), 'Oxycodone+lorazepam is a CNS/respiratory interaction, must not be labeled metabolic');
+    assert.equal(result.clinicallyClear, false);
+    assert.equal(result.success, false);
+  });
+
+  test('sertraline + tramadol: warning text does not say metabolic (serotonergic mechanism)', () => {
+    const result = generateSchedule(['sertraline', 'tramadol']);
+    assert.ok(result.nonTimingMajorInteractions.length >= 1);
+    assert.ok(result.nonTimingWarning);
+    assert.ok(!result.nonTimingWarning.toLowerCase().includes('metabolic'), 'Sertraline+tramadol is a serotonergic interaction, must not be labeled metabolic');
+    assert.equal(result.clinicallyClear, false);
+  });
+
+  test('safe combination: clinicallyClear and success are both true', () => {
+    const result = generateSchedule(['acetaminophen', 'guaifenesin']);
+    assert.equal(result.timingResolved, true);
+    assert.equal(result.clinicallyClear, true);
+    assert.equal(result.success, true);
+    assert.equal(result.nonTimingMajorInteractions.length, 0);
+  });
+
+  test('CSV export includes active major warning text and disclaimer', () => {
+    const result = generateSchedule(['omeprazole', 'clopidogrel']);
+    const csv = scheduleToCSV(result);
+    assert.ok(csv.includes('SAFETY WARNING'), 'CSV must contain a prominent safety warning header');
+    assert.ok(csv.includes('Timing separation cannot resolve this interaction'), 'CSV must contain the non-timing warning text');
+    assert.ok(csv.includes('Omeprazole') || csv.includes('omeprazole'), 'CSV must name the interacting drug');
+    assert.ok(csv.includes('Clopidogrel') || csv.includes('clopidogrel'), 'CSV must name the interacting drug');
+    assert.ok(csv.toLowerCase().includes('not medical advice'), 'CSV must contain the educational disclaimer');
+  });
+
+  test('CSV export for safe combination has no warning header', () => {
+    const result = generateSchedule(['acetaminophen', 'guaifenesin']);
+    const csv = scheduleToCSV(result);
+    assert.ok(!csv.includes('SAFETY WARNING'), 'CSV must not contain warning header when no major non-timing interactions exist');
+  });
+
+  test('JSON export includes timingResolved and clinicallyClear fields', () => {
+    const result = generateSchedule(['omeprazole', 'clopidogrel']);
+    const parsed = JSON.parse(scheduleToJSON(result));
+    assert.equal(parsed.timingResolved, true);
+    assert.equal(parsed.clinicallyClear, false);
+    assert.equal(parsed.success, false);
   });
 });
 

@@ -36,7 +36,7 @@ RxCheck is a zero-backend, offline-first static web app that runs entirely in th
 
 1. Instant interaction analysis across 54 common medications plus custom medication entry with class-based interaction checking, per-interaction source citations, and distinct Beneficial / No Interaction Concern badges
 2. CYP450 enzyme pathway visualization showing substrate, inhibitor, and inducer relationships across five enzyme pathways (CYP3A4, CYP2D6, CYP2C9, CYP2C19, CYP1A2)
-3. Automatic 24-hour schedule generation with directional chelation spacing (ciprofloxacin 2h before / 6h after cations, levothyroxine 4h spacing), meal-aware instruction re-validation, and explicit alerts when active major metabolic interactions cannot be resolved by timing
+3. Automatic 24-hour schedule generation with directional chelation spacing (ciprofloxacin 2h before / 6h after cations, levothyroxine 4h spacing), meal-aware instruction re-validation, and explicit alerts when active major non-timing interactions cannot be resolved by timing
 4. Educational Heuristic Burden Index (not a validated clinical risk score) for QT prolongation, bleeding, and serotonergic load
 5. CSV, JSON, and printable caregiver sheet exports
 6. Four realistic patient presets and a seven-step guided demo for judges
@@ -48,8 +48,8 @@ All processing happens locally. No health data ever leaves the device. The app w
 ### Deterministic Clinical Engine
 Unlike AI-based checkers that may hallucinate or vary between runs, RxCheck uses a curated deterministic database and rule engine. Every interaction result is reproducible and auditable. The engine covers 54 medications with CYP450 roles, QT risk, bleeding risk, and serotonergic load across five major enzyme pathways (CYP3A4, CYP2D6, CYP2C9, CYP2C19, CYP1A2). The CYP450 engine supports multiple roles per enzyme, correctly detecting when a drug is both a substrate and an inhibitor of the same enzyme (e.g., fluoxetine and CYP2D6, omeprazole and CYP2C19).
 
-### Conflict-Free Schedule Optimizer
-The scheduling algorithm detects absorption conflicts and automatically spaces medications to avoid them. For example, it places levothyroxine at 6 AM on an empty stomach and moves calcium and iron supplements at least 4 hours away. The optimizer uses a constraint-resolution approach that prioritizes restrictive medications first.
+### Spacing-Aware Schedule Optimizer
+The scheduling algorithm detects absorption conflicts and automatically spaces medications to resolve timing conflicts, while surfacing non-timing major clinical warnings that spacing cannot resolve. For example, it places levothyroxine at 6 AM on an empty stomach and moves calcium and iron supplements at least 4 hours away. The optimizer uses a constraint-resolution approach that prioritizes restrictive medications first.
 
 ### Privacy-First Architecture
 Zero backend means zero data collection. The app makes no network requests after initial load. This is critical for health applications where privacy is paramount. The service worker caches all resources for full offline functionality.
@@ -63,14 +63,14 @@ The printable caregiver sheet generates a clean, large-print schedule with medic
 - Backend: None (static files only)
 - Storage: localStorage for theme preference only
 - Offline: Service worker with cache-first strategy
-- Testing: 304 deterministic unit tests using node:test
+- Testing: 312 deterministic unit tests using node:test
 - Dependencies: Zero runtime dependencies
 - Hosting: GitHub Pages with .nojekyll for zero-config deployment
 
 ## Testing
 
-- Total tests: 304
-- Passing: 304
+- Total tests: 312
+- Passing: 312
 - Failing: 0
 - Test command: `npm test`
 - Check command: `npm run check`
@@ -78,7 +78,7 @@ The printable caregiver sheet generates a clean, large-print schedule with medic
 Test coverage includes:
 - 65+ medication database and custom medication validation tests including CYP450 role integrity, directional absorption notes, defaultTimes range validation, and drug class consistency
 - 95+ interaction engine tests covering known major interactions (warfarin + aspirin, SSRI + tramadol, statin + clarithromycin, oxycodone + lorazepam, etc.), class-based custom medication rules, source citations, beneficial classification, CYP450 enzyme-mediated detection, and rule-to-database referential integrity
-- 55+ scheduling optimizer tests including directional chelation spacing, meal-aware instruction consistency, metabolic non-timing major interaction alerts, and spacing verification
+- 55+ scheduling optimizer tests including directional chelation spacing, meal-aware instruction consistency, non-timing major interaction alerts, and spacing verification
 - 30+ export format tests (CSV, JSON, printable HTML)
 - 40+ preset and guided demo tests including automated verification that every preset's expected findings exactly match engine output
 
@@ -95,17 +95,17 @@ All clinical content was curated from publicly available sources:
 This project was developed with AI assistance. The AI assistant (Mistral Vibe) helped with:
 
 - Code generation for the interaction engine, scheduling optimizer, and UI
-- Writing the 304 unit tests
+- Writing the 312 unit tests
 - Creating documentation and this submission pack
 - Designing the CSS theme system
 
-All clinical content, interaction rules, and severity classifications were curated from publicly available drug interaction references by a solo developer and verified by an automated suite of 304 deterministic unit tests. The deterministic nature of the engine means all outputs are reproducible and auditable.
+All clinical content, interaction rules, and severity classifications were curated from publicly available drug interaction references by a solo developer and verified by an automated suite of 312 deterministic unit tests. The deterministic nature of the engine means all outputs are reproducible and auditable.
 
 ## What Makes RxCheck Judge-Worthy
 
 1. Real Social Good Impact: Medication errors harm millions. This tool puts safety information directly in the hands of patients and caregivers without privacy trade-offs.
 
-2. Technical Excellence: Zero dependencies, zero backend, fully offline, 304 passing tests. The engineering is clean and auditable.
+2. Technical Excellence: Zero dependencies, zero backend, fully offline, 312 passing tests. The engineering is clean and auditable.
 
 3. Clinical Depth: CYP450 pathway modeling with multi-role enzyme support, cumulative risk scoring, and absorption conflict resolution go beyond simple pairwise checkers.
 
@@ -119,7 +119,7 @@ The app includes four main views:
 
 1. Interactions tab: Severity-categorized interaction cards with mechanisms and pharmacist prompts
 2. CYP450 Network tab: SVG diagram showing enzyme-mediated interactions with dashed CYP edges and enzyme labels
-3. Schedule tab: 24-hour timeline with conflict-free dosing and export buttons
+3. Schedule tab: 24-hour timeline with spacing-resolved dosing, non-timing major warning surfacing, and export buttons
 4. Risk Summary tab: Cumulative QT, bleeding, and serotonergic risk gauges
 
 ## Future Roadmap

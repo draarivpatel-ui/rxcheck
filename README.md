@@ -8,7 +8,7 @@ Demo Video: https://youtu.be/FacbIybp--M
 
 ## What It Does
 
-RxCheck is a zero-backend, offline-first static web app that analyzes medication interactions, detects CYP450 enzyme pathway conflicts, and generates conflict-free 24-hour dosing schedules for caregivers. Everything runs locally in the browser. No data ever leaves the device.
+RxCheck is a zero-backend, offline-first static web app that analyzes medication interactions, detects CYP450 enzyme pathway conflicts, and generates 24-hour dosing schedules that resolve spacing/timing conflicts while surfacing non-timing major clinical warnings for caregivers. Everything runs locally in the browser. No data ever leaves the device.
 
 ## Features
 
@@ -29,9 +29,9 @@ RxCheck is a zero-backend, offline-first static web app that analyzes medication
 
 ### 24-Hour Dosing & Spacing Optimizer
 - Detects timing-resolvable absorption conflicts including directional chelation spacing (ciprofloxacin 2h before / 6h after cations, levothyroxine 4h spacing, tetracyclines 2h before / 4h after cations)
-- Never treats metabolic CYP450 major interactions (such as omeprazole + clopidogrel) as resolved by spacing; surfaces an active clinical alert banner in the schedule and printable sheet
+- Never treats major non-timing interactions (such as omeprazole + clopidogrel CYP2C19 inhibition, warfarin + aspirin bleeding risk, or oxycodone + lorazepam CNS/respiratory depression) as resolved by spacing; surfaces an active clinical alert banner in the schedule and printable sheet
 - Re-validates timing instructions against actual meal slots after conflict shifts (e.g., pre-dinner PPI dosing and lunch/dinner meal alignment)
-- Auto-generates conflict-free 24-hour pill schedule timelines with deterministic per-drug color coding
+- Auto-generates 24-hour pill schedule timelines that resolve spacing/timing conflicts while surfacing non-timing major clinical warnings, with deterministic per-drug color coding
 - SVG timeline visualization with meal markers
 - CSV export for spreadsheets
 - JSON export for developers
@@ -65,9 +65,9 @@ Seven-step interactive walkthrough that loads presets, highlights interactions, 
 
 ## Testing
 
-- 304 deterministic unit tests
+- 312 deterministic unit tests
 - Test runner: `node --test tests/`
-- Coverage: medication database, custom medication entry and class-based rules, interaction engine, source citations, directional scheduling optimizer, instruction-time validation, non-timing metabolic alerts, export functions, patient presets, guided demo, CYP450 pathway analysis
+- Coverage: medication database, custom medication entry and class-based rules, interaction engine, source citations, directional scheduling optimizer, instruction-time validation, non-timing major interaction alerts, export functions, patient presets, guided demo, CYP450 pathway analysis
 - Regression tests assert every preset's expected findings exactly match engine output
 - Regression tests assert every interaction rule references only existing medication IDs
 - Regression tests assert all defaultTimes hours are in valid 0-23 range
@@ -129,7 +129,7 @@ RxCheck is an educational tool only. It is not medical advice, diagnosis, or tre
 
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance as part of GenHacks 2026. The AI assistant helped with code generation, test writing, and documentation. All clinical content was curated from publicly available drug interaction references. The deterministic engine, database, and all decision logic were designed by a solo developer and verified by an automated test suite of 304 deterministic unit tests.
+This project was developed with AI assistance as part of GenHacks 2026. The AI assistant helped with code generation, test writing, and documentation. All clinical content was curated from publicly available drug interaction references. The deterministic engine, database, and all decision logic were designed by a solo developer and verified by an automated test suite of 312 deterministic unit tests.
 
 ## License
 

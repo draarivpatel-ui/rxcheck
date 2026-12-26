@@ -1,6 +1,6 @@
 // RxCheck 24-Hour Dosing & Spacing Optimizer
 // Pure deterministic JavaScript. Zero external dependencies.
-// Generates conflict-free medication schedules based on absorption interactions.
+// Generates medication schedules that resolve spacing/timing conflicts while surfacing non-timing major clinical warnings.
 
 import { getMedication } from '../data/medications.js';
 import {
@@ -21,7 +21,7 @@ export const TIME_SLOTS = {
 };
 
 export const NON_TIMING_WARNING_TEXT =
-  'Timing separation cannot resolve metabolic interactions; consult a pharmacist or prescriber.';
+  'Timing separation cannot resolve this interaction; consult a pharmacist or prescriber before taking these medications together.';
 
 /**
  * Convert hour (0-23) to display string
@@ -542,7 +542,8 @@ function buildDoseInstructions(drug, hour, meals) {
 }
 
 /**
- * Generate a conflict-free 24-hour medication schedule.
+ * Generate a 24-hour medication schedule that resolves spacing/timing conflicts
+ * while surfacing non-timing major clinical warnings.
  * Uses a greedy algorithm with directional conflict resolution and meal-aware timing.
  */
 export function generateSchedule(drugIds, options = {}) {
@@ -562,6 +563,8 @@ export function generateSchedule(drugIds, options = {}) {
   if (drugs.length === 0) {
     return {
       success: false,
+      timingResolved: false,
+      clinicallyClear: false,
       error: 'No valid medications provided',
       schedule: [],
       conflicts: [],
@@ -685,8 +688,13 @@ export function generateSchedule(drugIds, options = {}) {
   // Sort schedule by hour
   schedule.sort((a, b) => a.hour - b.hour);
 
+  const timingResolved = unresolvedConflicts.length === 0;
+  const clinicallyClear = timingResolved && nonTimingMajorInteractions.length === 0;
+
   return {
-    success: unresolvedConflicts.length === 0,
+    success: clinicallyClear,
+    timingResolved,
+    clinicallyClear,
     schedule,
     conflicts,
     unresolvedConflicts,
@@ -700,8 +708,13 @@ export function generateSchedule(drugIds, options = {}) {
   };
 }
 
+const CSV_DISCLAIMER =
+  'Educational reference only. Not medical advice. Consult your pharmacist or healthcare provider.';
+
 /**
- * Export schedule to CSV format
+ * Export schedule to CSV format.
+ * When active non-timing major interactions exist, prepends prominent warning
+ * rows listing each interaction plus the educational disclaimer.
  */
 export function scheduleToCSV(scheduleResult) {
   if (!scheduleResult.success && scheduleResult.schedule.length === 0) {
@@ -718,12 +731,29 @@ export function scheduleToCSV(scheduleResult) {
     entry.instructions.join('; '),
   ]);
 
-  const csvContent = [
-    headers.join(','),
-    ...rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')),
-  ].join('\n');
+  const lines = [];
 
-  return csvContent;
+  const nonTimingMajors = scheduleResult.nonTimingMajorInteractions || [];
+  if (nonTimingMajors.length > 0) {
+    lines.push('"*** SAFETY WARNING - ACTIVE MAJOR INTERACTIONS NOT RESOLVED BY TIMING ***"');
+    lines.push(`"${(scheduleResult.nonTimingWarning || NON_TIMING_WARNING_TEXT).replace(/"/g, '""')}"`);
+    for (const item of nonTimingMajors) {
+      const drugA = item.drugAName || item.inhibitorName || item.inducerName || 'Unknown';
+      const drugB = item.drugBName || item.substrateName || 'Unknown';
+      const severity = item.severity || 'Major';
+      const mechanism = item.mechanism || '';
+      lines.push(
+        `"WARNING: ${String(drugA).replace(/"/g, '""')} + ${String(drugB).replace(/"/g, '""')} [Severity: ${String(severity).replace(/"/g, '""')}] - ${String(mechanism).replace(/"/g, '""')}"`
+      );
+    }
+    lines.push(`"${CSV_DISCLAIMER}"`);
+    lines.push('');
+  }
+
+  lines.push(headers.join(','));
+  lines.push(...rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')));
+
+  return lines.join('\n');
 }
 
 /**
@@ -734,6 +764,8 @@ export function scheduleToJSON(scheduleResult) {
     {
       generatedAt: new Date().toISOString(),
       success: scheduleResult.success,
+      timingResolved: scheduleResult.timingResolved,
+      clinicallyClear: scheduleResult.clinicallyClear,
       drugCount: scheduleResult.drugCount,
       totalDoses: scheduleResult.totalDoses,
       schedule: scheduleResult.schedule,

@@ -795,8 +795,14 @@ function handleGenerateSchedule() {
   renderSchedule();
   switchTab('schedule');
 
-  if (state.scheduleResult.success) {
+  if (state.scheduleResult.clinicallyClear) {
     showToast('Schedule generated successfully', 'success');
+  } else if (
+    state.scheduleResult.timingResolved &&
+    state.scheduleResult.nonTimingMajorInteractions &&
+    state.scheduleResult.nonTimingMajorInteractions.length > 0
+  ) {
+    showToast('Schedule timed, but major non-timing warnings require clinician review', 'warning');
   } else {
     showToast('Schedule generated with unresolved conflicts', 'error');
   }
@@ -813,7 +819,7 @@ function renderSchedule() {
           <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
         </svg>
         <h3>No Schedule Generated</h3>
-        <p>Add medications and click "Generate Schedule" to create a conflict-free 24-hour timeline.</p>
+        <p>Add medications and click "Generate Schedule" to create a 24-hour timeline that resolves spacing conflicts while surfacing non-timing major clinical warnings.</p>
       </div>
     `;
     exportButtons.style.display = 'none';
@@ -824,6 +830,27 @@ function renderSchedule() {
   exportButtons.style.display = 'flex';
 
   let html = '';
+
+  // Clinical status badge: distinct from timing-only success
+  if (result.clinicallyClear) {
+    html += `
+      <div class="schedule-status-badge schedule-status-clear" role="status">
+        Schedule timed and clinically clear. No active major non-timing warnings.
+      </div>
+    `;
+  } else if (result.timingResolved && result.nonTimingMajorInteractions && result.nonTimingMajorInteractions.length > 0) {
+    html += `
+      <div class="schedule-status-badge schedule-status-warning" role="alert">
+        Timing conflicts resolved, but major non-timing clinical warnings require clinician review before use.
+      </div>
+    `;
+  } else {
+    html += `
+      <div class="schedule-status-badge schedule-status-error" role="alert">
+        Unresolved timing conflicts remain. Consult your pharmacist before use.
+      </div>
+    `;
+  }
 
   // Non-timing MAJOR interaction alert banner (cannot be resolved by spacing)
   if (result.nonTimingMajorInteractions && result.nonTimingMajorInteractions.length > 0) {
