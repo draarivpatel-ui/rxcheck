@@ -16,7 +16,7 @@ https://aariv.xyz/rxcheck/
 
 ## Demo Video
 
-https://youtu.be/FacbIybp--M
+https://youtu.be/XCF5II6a8Y0
 
 ## Repository URL
 
@@ -141,4 +141,4 @@ Solo developer entry for GenHacks 2026.
 
 GitHub: https://github.com/draarivpatel-ui/rxcheck
 Live App: https://aariv.xyz/rxcheck/
-Demo Video: https://youtu.be/FacbIybp--M
+Demo Video: https://youtu.be/XCF5II6a8Y0

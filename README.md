@@ -4,7 +4,7 @@ Offline Medication Interaction, CYP450 Pathway & Caregiver Schedule Safety Analy
 
 Live App: https://aariv.xyz/rxcheck/
 Repository: https://github.com/draarivpatel-ui/rxcheck
-Demo Video: https://youtu.be/FacbIybp--M
+Demo Video: https://youtu.be/XCF5II6a8Y0
 
 ## What It Does
 
