@@ -98,10 +98,10 @@ describe('Caregiver Overview topAlert', () => {
   });
 });
 
-describe('Schedule clinical safety flags', () => {
-  test('CYP major pair produces success=false, clinicallyClear=false and a CSV safety warning', () => {
+describe('Schedule warning counts', () => {
+  test('CYP major pair produces success=false and a CSV safety warning', () => {
     const result = generateSchedule(['warfarin', 'clarithromycin']);
-    assert.equal(result.clinicallyClear, false);
+    assert.ok(result.warningCounts.major > 0);
     assert.equal(result.success, false);
     assert.ok(result.nonTimingMajorInteractions.length > 0, 'non-timing major interactions present');
     const csv = scheduleToCSV(result);
@@ -110,10 +110,42 @@ describe('Schedule clinical safety flags', () => {
     assert.match(csv, /Clarithromycin/);
   });
 
-  test('absorption-only scenario can still reach clinical clarity when spacing resolves', () => {
+  test('absorption warning remains after spacing', () => {
     const result = generateSchedule(['levothyroxine', 'calcium-carbonate']);
     assert.equal(result.unresolvedConflicts.length, 0);
     assert.equal(result.nonTimingMajorInteractions.length, 0);
-    assert.equal(result.clinicallyClear, true);
+    assert.equal(result.timingResolved, true);
+    assert.equal(result.warningCounts.moderate, 1);
   });
+});
+
+test('completed senior timing still reports the moderate and minor findings', () => {
+  const { schedule } = analyzeAndSchedule(getPreset(DEFAULT_PRESET_ID).medications);
+  assert.equal(schedule.timingResolved, true);
+  assert.deepEqual(schedule.warningCounts, { major: 0, moderate: 1, minor: 1 });
+  assert.match(scheduleToCSV(schedule), /1 moderate and 1 minor/);
+});
+
+test('persistent acid suppression retains monitoring advice after spacing', () => {
+  for (const ppi of ['omeprazole', 'pantoprazole']) {
+    const { analysis, schedule } = analyzeAndSchedule(['levothyroxine', ppi]);
+    assert.equal(analysis.interactions.length, 1);
+    assert.equal(schedule.timingResolved, true);
+    assert.equal(topAlert(analysis, schedule).timing, false);
+    assert.match(topAlert(analysis, schedule).sentence, /monitoring/);
+    assert.match(scheduleToCSV(schedule), /persist despite spacing.*TSH monitoring/);
+  }
+});
+
+test('prodrug pathways prompt review without generic direction or spacing', () => {
+  for (const drug of ['fluoxetine', 'st-johns-wort']) {
+    const { analysis, schedule } = analyzeAndSchedule([drug, 'clopidogrel']);
+    assert.equal(analysis.cypInteractions.length, 1);
+    const [notice] = analysis.cypInteractions;
+    assert.match(notice.mechanism, /activation pathway/);
+    assert.doesNotMatch(notice.mechanism, /levels|side effects|effectiveness/);
+    assert.match(notice.action, /pharmacist/);
+    assert.equal(schedule.conflicts.length, 0);
+    assert.match(schedule.reviewNotes.join(' '), /activation pathway/);
+  }
 });

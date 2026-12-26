@@ -155,6 +155,27 @@
         </button>
       </nav>
 
+      <!-- Guided demo -->
+      <div class="demo-panel" aria-live="polite" id="demo-modal" style="display:none;">
+        <div class="demo-card">
+          <div class="demo-header">
+            <h2 id="demo-step-title">Guided Demo</h2>
+            <button class="btn-icon" id="demo-close" aria-label="Close demo">&times;</button>
+          </div>
+          <div class="demo-body">
+            <div class="demo-progress">
+              <div class="demo-progress-bar" id="demo-progress-bar"></div>
+            </div>
+            <p class="demo-step-counter" id="demo-step-counter">Step 1 of 7</p>
+            <p class="demo-description" id="demo-description"></p>
+          </div>
+          <div class="demo-footer">
+            <button class="btn btn-secondary" id="demo-prev" disabled>Previous</button>
+            <button class="btn btn-primary" id="demo-next">Next</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Tab Content -->
       <div class="tab-content">
         <!-- Interactions Tab -->
@@ -210,7 +231,7 @@
                 <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
               </svg>
               <h3>No Schedule Generated</h3>
-              <p>Add medications and click "Generate Schedule" to create a 24-hour timeline that resolves spacing conflicts while surfacing non-timing major clinical warnings.</p>
+              <p>Add medications and click "Generate Schedule" to create a 24-hour timeline for pharmacist review.</p>
             </div>
           </div>
         </div>
@@ -237,7 +258,7 @@
       <div class="footer-left">
         <span class="footer-brand">RxCheck</span>
         <span class="footer-divider">&bull;</span>
-        <span>Offline-first. Zero data collection.</span>
+        <span>Medication checks run locally.</span>
         <span class="footer-divider">&bull;</span>
         <span>GenHacks 2026 - Healthcare &amp; Environmental Track</span>
       </div>
@@ -246,27 +267,6 @@
       </div>
     </div>
   </footer>
-
-  <!-- Guided Demo Modal -->
-  <div class="modal-overlay" id="demo-modal" style="display:none;">
-    <div class="modal">
-      <div class="modal-header">
-        <h2 id="demo-step-title">Guided Demo</h2>
-        <button class="btn-icon" id="demo-close" aria-label="Close demo">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="demo-progress">
-          <div class="demo-progress-bar" id="demo-progress-bar"></div>
-        </div>
-        <p class="demo-step-counter" id="demo-step-counter">Step 1 of 7</p>
-        <p class="demo-description" id="demo-description"></p>
-      </div>
-      <div class="modal-footer">
-        <button class="btn btn-secondary" id="demo-prev" disabled>Previous</button>
-        <button class="btn btn-primary" id="demo-next">Next</button>
-      </div>
-    </div>
-  </div>
 
   <!-- Toast Notifications -->
   <div class="toast-container" id="toast-container"></div>

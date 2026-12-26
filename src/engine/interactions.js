@@ -175,6 +175,15 @@ const INTERACTION_RULES = [
     references: ['FDA Label / DailyMed (Clopidogrel, Esomeprazole)', 'Flockhart CYP450 Table'],
   },
   {
+    pair: ['ferrous-sulfate', 'calcium-carbonate'],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'Calcium can reduce iron absorption.',
+    action: 'Wait at least 2 hours after calcium before taking iron. Confirm timing with a pharmacist.',
+    spacing: 2,
+    tags: ['absorption'],
+    references: ['MedlinePlus, Taking iron supplements (medlineplus.gov/ency/article/007478.htm)'],
+  },
+  {
     pair: ['levothyroxine', 'calcium-carbonate'],
     severity: SEVERITY.MODERATE,
     mechanism: 'Calcium binds levothyroxine in the GI tract, forming insoluble complexes that reduce absorption by up to 40%.',
@@ -202,7 +211,7 @@ const INTERACTION_RULES = [
     pair: ['levothyroxine', 'omeprazole'],
     severity: SEVERITY.MODERATE,
     mechanism: 'Reduced gastric acid from PPI decreases levothyroxine dissolution and absorption.',
-    action: 'Separate by at least 4 hours. May need levothyroxine dose adjustment. Monitor TSH.',
+    action: 'Acid suppression can persist despite spacing. Ask your clinician about TSH monitoring.',
     tags: ['absorption'],
     references: ['FDA Label / DailyMed (Levothyroxine, Omeprazole)'],
   },
@@ -714,7 +723,7 @@ const CLASS_INTERACTION_RULES = [
     classes: [DRUG_CLASSES.LEVOTHYROXINE, DRUG_CLASSES.PPI],
     severity: SEVERITY.MODERATE,
     mechanism: 'Reduced gastric acid from proton pump inhibitors can decrease thyroid hormone absorption.',
-    action: 'Separate doses by at least 4 hours and monitor TSH.',
+    action: 'Acid suppression can persist despite spacing. Ask your clinician about TSH monitoring.',
     tags: ['absorption', 'class-rule'],
     references: ['FDA Label / DailyMed (Levothyroxine, PPI Class)'],
   },
@@ -905,47 +914,54 @@ export function analyzeCYPInteractions(drugIds) {
         const isInducer = inhibitorRoles.includes('inducer');
         const isSubstrate = substrateRoles.includes('substrate');
 
-        if (isInhibitor && isSubstrate) {
-          // Check if this pair already has a specific rule
-          const existingRule = getInteractionRule(inhibitor.id, substrate.id);
-          if (!existingRule || !existingRule.tags.includes('cyp')) {
-            interactions.push({
-              type: 'cyp_inhibition',
-              inhibitor: inhibitor.id,
-              inhibitorName: inhibitor.name,
-              substrate: substrate.id,
-              substrateName: substrate.name,
-              enzyme,
-              severity: SEVERITY.MODERATE,
-              mechanism: `${inhibitor.name} inhibits ${enzyme}, which metabolizes ${substrate.name}. This may increase ${substrate.name} levels and side effects.`,
-              action: `Ask your pharmacist about ${substrate.name} dose adjustment or monitoring.`,
-              references: ['Flockhart CYP450 Table', 'FDA Drug Interactions Guidance'],
-            });
-          }
-        }
+        if (!isSubstrate || (!isInhibitor && !isInducer)) continue;
+        if (getInteractionRule(inhibitor.id, substrate.id)?.tags.includes('cyp')) continue;
 
-        if (isInducer && isSubstrate) {
-          const existingRule = getInteractionRule(inhibitor.id, substrate.id);
-          if (!existingRule || !existingRule.tags.includes('cyp')) {
-            interactions.push({
-              type: 'cyp_induction',
-              inducer: inhibitor.id,
-              inducerName: inhibitor.name,
-              substrate: substrate.id,
-              substrateName: substrate.name,
-              enzyme,
-              severity: SEVERITY.MODERATE,
-              mechanism: `${inhibitor.name} induces ${enzyme}, which metabolizes ${substrate.name}. This may decrease ${substrate.name} levels and effectiveness.`,
-              action: `Ask your prescriber about ${substrate.name} dose adjustment.`,
-              references: ['Flockhart CYP450 Table', 'FDA Drug Interactions Guidance'],
-            });
-          }
-        }
+        const role = isInhibitor ? 'inhibitor' : 'inducer';
+        const effect = isInhibitor ? 'increase' : 'decrease';
+        const endpoint = isInhibitor ? 'side effects' : 'effectiveness';
+        interactions.push({
+          type: isInhibitor ? 'cyp_inhibition' : 'cyp_induction',
+          [role]: inhibitor.id,
+          [`${role}Name`]: inhibitor.name,
+          substrate: substrate.id,
+          substrateName: substrate.name,
+          enzyme,
+          severity: SEVERITY.MODERATE,
+          mechanism: substrate.prodrug
+            ? `${inhibitor.name} may affect the ${enzyme} activation pathway of ${substrate.name}, a prodrug.`
+            : `${inhibitor.name} ${isInhibitor ? 'inhibits' : 'induces'} ${enzyme}, which metabolizes ${substrate.name}. This may ${effect} ${substrate.name} levels and ${endpoint}.`,
+          action: substrate.prodrug
+            ? 'Ask a pharmacist to review prodrug activation. Spacing cannot address this interaction.'
+            : `Ask your pharmacist about ${substrate.name} dose adjustment or monitoring.`,
+          references: substrate.prodrug
+            ? ['DailyMed, Plavix, sections 7.1 and 7.2']
+            : ['Flockhart CYP450 Table', 'FDA Drug Interactions Guidance'],
+        });
       }
     }
   }
 
   return interactions;
+}
+
+// Both the analyzer and scheduler use the same ID and class matching.
+export function matchingAbsorptionNotes(drug, other) {
+  return (drug.absorptionNotes || []).filter((note) =>
+    note.interactsWith.some((target) => target === other.id || target === other.drugClass)
+  );
+}
+
+function getAbsorptionNotice(a, b) {
+  const note = matchingAbsorptionNotes(a, b)[0] || matchingAbsorptionNotes(b, a)[0];
+  if (!note) return null;
+  return {
+    severity: SEVERITY.MODERATE,
+    mechanism: note.mechanism,
+    action: 'Ask a pharmacist to review the spacing shown in the example schedule.',
+    tags: ['absorption'],
+    references: ['RxCheck medication absorption notes'],
+  };
 }
 
 /**
@@ -987,37 +1003,30 @@ export function analyzeInteractions(drugIds) {
 
       const drugA = getMedication(uniqueIds[i]);
       const drugB = getMedication(uniqueIds[j]);
-      const rule = getInteractionRule(uniqueIds[i], uniqueIds[j]);
-      if (rule) {
-        interactions.push({
-          drugA: drugA.id,
-          drugB: drugB.id,
-          drugAName: drugA.name,
-          drugBName: drugB.name,
-          severity: rule.severity,
-          mechanism: rule.mechanism,
-          action: rule.action,
-          tags: rule.tags,
-          references: rule.references || ['FDA Label / DailyMed'],
-          source: 'rule',
-        });
-      } else {
-        const classRule = getClassInteractionRule(drugA, drugB);
-        if (classRule) {
-          interactions.push({
-            drugA: drugA.id,
-            drugB: drugB.id,
-            drugAName: drugA.name,
-            drugBName: drugB.name,
-            severity: classRule.severity,
-            mechanism: classRule.mechanism,
-            action: classRule.action,
-            tags: classRule.tags,
-            references: classRule.references || ['FDA Label / DailyMed'],
-            source: 'class-rule',
-          });
-        }
-      }
+      const specific = getInteractionRule(drugA.id, drugB.id);
+      const classRule = getClassInteractionRule(drugA, drugB);
+      const rule = specific || classRule || getAbsorptionNotice(drugA, drugB);
+      if (!rule) continue;
+
+      const persistent = rule.tags.includes('absorption') &&
+        [drugA, drugB].some((drug) => drug.drugClass === DRUG_CLASSES.PPI);
+      const thyroid = [drugA, drugB].some((drug) => drug.drugClass === DRUG_CLASSES.LEVOTHYROXINE);
+      interactions.push({
+        drugA: drugA.id,
+        drugB: drugB.id,
+        drugAName: drugA.name,
+        drugBName: drugB.name,
+        severity: rule.severity,
+        mechanism: rule.mechanism,
+        action: persistent
+          ? `Acid suppression can persist despite spacing. Ask your clinician about ${thyroid ? 'TSH ' : ''}monitoring.`
+          : rule.action,
+        tags: persistent ? [...rule.tags, 'acid-suppression'] : rule.tags,
+        references: persistent
+          ? [...rule.references, thyroid ? 'Pantoprazole crossover study (PMID 37259094)' : 'MedlinePlus, Taking iron supplements']
+          : rule.references,
+        source: specific ? 'rule' : classRule ? 'class-rule' : 'absorption-note',
+      });
     }
   }
 

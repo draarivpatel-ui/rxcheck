@@ -213,7 +213,7 @@ describe('Thyroid + Supplements Preset', () => {
     assert.ok(absorption.length >= 3, `Expected 3+ absorption interactions, got ${absorption.length}`);
   });
 
-  test('schedule resolves all absorption conflicts', () => {
+  test('schedule meets the modeled spacing constraints', () => {
     const result = generateSchedule(preset.medications);
     assert.equal(result.success, true);
     assert.equal(result.unresolvedConflicts.length, 0);
@@ -246,7 +246,7 @@ describe('Guided Demo Steps', () => {
   });
 
   test('all steps have required fields', () => {
-    const required = ['step', 'title', 'description', 'action'];
+    const required = ['step', 'title', 'description', 'action', 'presetId', 'tabId'];
     for (const step of GUIDED_DEMO_STEPS) {
       for (const field of required) {
         assert.ok(field in step, `Step ${step.step} missing field: ${field}`);
@@ -417,4 +417,31 @@ describe('Preset Analysis Integration', () => {
     const uniqueProfiles = new Set(profiles);
     assert.equal(uniqueProfiles.size, PATIENT_PRESETS.length, 'Presets should have distinct medication lists');
   });
+});
+
+test('thyroid example separates iron from both plotted calcium doses', () => {
+  const { medications } = getPreset('thyroid-supplements');
+  const { schedule } = generateSchedule(medications);
+  const iron = schedule.find((dose) => dose.drugId === 'ferrous-sulfate');
+  const calcium = schedule.filter((dose) => dose.drugId === 'calcium-carbonate');
+  assert.equal(calcium.length, 2);
+  for (const dose of calcium) {
+    const distance = Math.abs(dose.hour - iron.hour);
+    assert.ok(Math.min(distance, 24 - distance) >= 2);
+  }
+  const analysis = analyzeInteractions(['calcium-carbonate', 'ferrous-sulfate']);
+  assert.match(analysis.interactions[0].references.join(' '), /MedlinePlus/);
+});
+
+test('all built-in spacing pairs have a single matching absorption finding', () => {
+  const ids = Object.keys(MEDICATIONS_BY_ID);
+  for (const [index, id] of ids.entries()) {
+    for (const other of ids.slice(index + 1)) {
+      const pair = [id, other];
+      if (!generateSchedule(pair).conflicts.length) continue;
+      const analysis = analyzeInteractions(pair);
+      assert.ok(analysis.summary.total > 0, pair.join(' + '));
+      assert.equal(analysis.interactions.filter((item) => item.tags.includes('absorption')).length, 1, pair.join(' + '));
+    }
+  }
 });

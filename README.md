@@ -8,7 +8,7 @@ Demo Video: https://youtu.be/XCF5II6a8Y0
 
 ## What It Does
 
-RxCheck is a zero-backend, offline-first static web app that analyzes medication interactions, detects CYP450 enzyme pathway conflicts, and generates 24-hour dosing schedules that resolve spacing/timing conflicts while surfacing non-timing major clinical warnings for caregivers. Everything runs locally in the browser. No data ever leaves the device.
+RxCheck checks a medication list against a limited set of interaction rules and builds example timing for pharmacist review. The checks run in the browser. Medication inputs stay local. The service worker caches app files and may request missing resources from the host.
 
 ## Features
 
@@ -28,13 +28,13 @@ RxCheck is a zero-backend, offline-first static web app that analyzes medication
 - CYP450 enzyme-mediated interaction detection (inhibition and induction)
 
 ### 24-Hour Dosing & Spacing Optimizer
-- Detects timing-resolvable absorption conflicts including directional chelation spacing (ciprofloxacin 2h before / 6h after cations, levothyroxine 4h spacing, tetracyclines 2h before / 4h after cations)
-- Never treats major non-timing interactions (such as omeprazole + clopidogrel CYP2C19 inhibition, warfarin + aspirin bleeding risk, or oxycodone + lorazepam CNS/respiratory depression) as resolved by spacing; surfaces an active clinical alert banner in the schedule and printable sheet
+- Tries to meet directional spacing rules, including ciprofloxacin at least 2 hours before or 6 hours after calcium. The thyroid example separates levothyroxine from calcium and iron by at least 4 hours and keeps calcium and iron at least 2 hours apart.
+- Keeps major warnings separate from timing, including omeprazole with clopidogrel. A monitoring notice stays visible for persistent acid suppression.
 - Re-validates timing instructions against actual meal slots after conflict shifts (e.g., pre-dinner PPI dosing and lunch/dinner meal alignment)
-- Auto-generates 24-hour pill schedule timelines that resolve spacing/timing conflicts while surfacing non-timing major clinical warnings, with deterministic per-drug color coding
+- Checks same-drug gaps and reports unplaced doses separately. The greedy search can miss a possible arrangement. Completed timing describes the modeled constraints only. Moderate and minor findings remain available for review.
 - SVG timeline visualization with meal markers
-- CSV export for spreadsheets
-- JSON export for developers
+- CSV includes an educational disclaimer. Incomplete timing produces a review sheet with unresolved pairs and unscheduled doses first. Formula-like fields are quoted and prefixed for spreadsheet import. Spreadsheet handling varies, especially after saving and reopening.
+- JSON retains the original field values, warning counts and timing status.
 - Printable caregiver sheet with safety warnings
 
 ### CYP450 Network Diagram
@@ -51,19 +51,19 @@ RxCheck is a zero-backend, offline-first static web app that analyzes medication
 4. Thyroid + Supplements: 45-year-old on levothyroxine with calcium, iron, and PPI
 
 ### Caregiver Overview
-- Always-visible overview strip above the detail tabs, showing the single most important interaction as one plain-English caregiver sentence
-- Amber clinician review badge when spacing cannot resolve the top finding, or a spacing-can-help badge for absorption conflicts the schedule resolves
+- Overview above the detail tabs with a plain-English summary of the highest-ranked finding
+- A review badge distinguishes risks that persist despite spacing from timing-sensitive absorption findings
 - Major, moderate, minor, and spacing totals that jump straight to the matching detail tab
-- A ruled four-column day schedule (Morning, Midday, Evening, Bedtime) with real dose times, asymmetric spacing pills, and a visible example-not-prescription note
+- Four day sections with example times, spacing notes and an educational warning. On narrow screens a button expands the dose list.
 - Quick access to edit medications and clear all
 
 ### Guided Judge Demo
-Seven-step interactive walkthrough that loads presets, highlights interactions, explores the CYP450 network, generates a schedule, and demonstrates export functions. Every step shows real live findings from the loaded preset.
+The seven-step tour pairs each example with its detail tab. Next and Previous both restore the selected example and view. The inline panel leaves the findings accessible.
 
 ## Technology
 
 - Zero external runtime dependencies
-- Zero CDNs or external URLs
+- No external runtime libraries or CDN assets
 - Pure HTML, CSS, and JavaScript (ES modules)
 - Service worker for offline support
 - Responsive at 390px and 1280px
@@ -72,7 +72,7 @@ Seven-step interactive walkthrough that loads presets, highlights interactions, 
 
 ## Testing
 
-- 322 deterministic unit tests
+- 334 deterministic unit tests
 - Test runner: `node --test tests/`
 - Coverage: medication database, custom medication entry and class-based rules, interaction engine, source citations, directional scheduling optimizer, instruction-time validation, non-timing major interaction alerts, export functions, patient presets, guided demo, CYP450 pathway analysis
 - Regression tests assert every preset's expected findings exactly match engine output
@@ -129,15 +129,18 @@ rxcheck/
     interactions.test.js  Interaction engine tests
     scheduler.test.js     Scheduling and export tests
     presets.test.js       Preset and demo tests
-    overview.test.js      Caregiver overview and clinical safety flag tests
+    overview.test.js      Caregiver overview and warning count tests
   scripts/
     check.js              Pre-submission validation script
 ```
 
 ## Clinical References
 
-Interaction rules, CYP450 roles, and severity classifications were curated from publicly available sources:
+Public references used for selected rules include the following.
 
+- [MedlinePlus guidance on iron supplements](https://medlineplus.gov/ency/article/007478.htm) for separating calcium and iron
+- [Plavix labeling, sections 7.1 and 7.2](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=de8b0b67-eb25-4684-83b5-7ad785314227) for clopidogrel activation
+- [Pantoprazole crossover study](https://pubmed.ncbi.nlm.nih.gov/37259094/) for monitoring despite timing changes
 - FDA Drug Labeling and DailyMed (https://dailymed.nlm.nih.gov/dailymed/) for boxed warnings, contraindications, and drug interaction sections
 - Indiana University Flockhart CYP450 Interaction Table (https://drug-interactions.medicine.iu.edu/) for substrate, inhibitor, and inducer classifications
 - FDA Drug Development and Drug Interactions guidance for CYP450-mediated interaction mechanisms
@@ -148,7 +151,7 @@ RxCheck is an educational tool only. It is not medical advice, diagnosis, or tre
 
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance as part of GenHacks 2026. AI coding assistance under human direction helped with code generation, test writing, the caregiver overview design, and documentation. All clinical content was curated from publicly available drug interaction references. The deterministic engine, database, and all decision logic were designed by a solo developer and verified by an automated test suite of 322 deterministic unit tests.
+A solo developer used AI assistance for implementation, testing, the caregiver overview and documentation. The 334 tests exercise software behavior. Clinical validity and individual treatment decisions require professional review.
 
 ## License
 

@@ -2,7 +2,7 @@
 // Offline-first: caches all app resources on install.
 
 const CACHE_SCOPE = 'rxcheck-';
-const CACHE_NAME = 'rxcheck-v4';
+const CACHE_NAME = 'rxcheck-v5';
 const APP_SHELL = [
   './',
   './index.html',

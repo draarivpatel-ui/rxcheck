@@ -369,8 +369,9 @@ describe('scheduleToCSV', () => {
     const result = generateSchedule(['warfarin']);
     const csv = scheduleToCSV(result);
     const lines = csv.split('\n');
-    // 1 header + number of doses
-    assert.equal(lines.length, 1 + result.schedule.length);
+    // Disclaimer, header and doses
+    assert.equal(lines.length, 2 + result.schedule.length);
+    assert.match(lines[0], /Not medical advice/);
   });
 
   test('CSV handles empty schedule', () => {
@@ -559,10 +560,10 @@ describe('Non-Timing Major Interactions Not Resolved by Timing', () => {
     assert.ok(html.includes('Timing separation cannot resolve this interaction'));
   });
 
-  test('omeprazole + clopidogrel: timingResolved is true but clinicallyClear is false', () => {
+  test('omeprazole + clopidogrel: timing completes with major warning', () => {
     const result = generateSchedule(['omeprazole', 'clopidogrel']);
     assert.equal(result.timingResolved, true, 'No timing conflicts should remain');
-    assert.equal(result.clinicallyClear, false, 'Active major non-timing interaction must block clinicallyClear');
+    assert.ok(result.warningCounts.major > 0);
     assert.equal(result.success, false, 'success must not be unqualified true when major non-timing warnings exist');
     assert.ok(result.nonTimingMajorInteractions.length >= 1);
   });
@@ -572,7 +573,7 @@ describe('Non-Timing Major Interactions Not Resolved by Timing', () => {
     assert.ok(result.nonTimingMajorInteractions.length >= 1);
     assert.ok(result.nonTimingWarning);
     assert.ok(!result.nonTimingWarning.toLowerCase().includes('metabolic'), 'Warfarin+aspirin is a bleeding interaction, must not be labeled metabolic');
-    assert.equal(result.clinicallyClear, false);
+    assert.ok(result.warningCounts.major > 0);
     assert.equal(result.success, false);
   });
 
@@ -581,7 +582,7 @@ describe('Non-Timing Major Interactions Not Resolved by Timing', () => {
     assert.ok(result.nonTimingMajorInteractions.length >= 1);
     assert.ok(result.nonTimingWarning);
     assert.ok(!result.nonTimingWarning.toLowerCase().includes('metabolic'), 'Oxycodone+lorazepam is a CNS/respiratory interaction, must not be labeled metabolic');
-    assert.equal(result.clinicallyClear, false);
+    assert.ok(result.warningCounts.major > 0);
     assert.equal(result.success, false);
   });
 
@@ -590,13 +591,14 @@ describe('Non-Timing Major Interactions Not Resolved by Timing', () => {
     assert.ok(result.nonTimingMajorInteractions.length >= 1);
     assert.ok(result.nonTimingWarning);
     assert.ok(!result.nonTimingWarning.toLowerCase().includes('metabolic'), 'Sertraline+tramadol is a serotonergic interaction, must not be labeled metabolic');
-    assert.equal(result.clinicallyClear, false);
+    assert.ok(result.warningCounts.major > 0);
   });
 
-  test('safe combination: clinicallyClear and success are both true', () => {
+  test('completed example reports warning counts without clinical clearance', () => {
     const result = generateSchedule(['acetaminophen', 'guaifenesin']);
     assert.equal(result.timingResolved, true);
-    assert.equal(result.clinicallyClear, true);
+    assert.ok(!('clinicallyClear' in result));
+    assert.equal(result.warningCounts.major, 0);
     assert.equal(result.success, true);
     assert.equal(result.nonTimingMajorInteractions.length, 0);
   });
@@ -617,11 +619,12 @@ describe('Non-Timing Major Interactions Not Resolved by Timing', () => {
     assert.ok(!csv.includes('SAFETY WARNING'), 'CSV must not contain warning header when no major non-timing interactions exist');
   });
 
-  test('JSON export includes timingResolved and clinicallyClear fields', () => {
+  test('JSON export includes timing and warning counts', () => {
     const result = generateSchedule(['omeprazole', 'clopidogrel']);
     const parsed = JSON.parse(scheduleToJSON(result));
     assert.equal(parsed.timingResolved, true);
-    assert.equal(parsed.clinicallyClear, false);
+    assert.ok(!('clinicallyClear' in parsed));
+    assert.equal(parsed.warningCounts.major, 1);
     assert.equal(parsed.success, false);
   });
 });
@@ -786,5 +789,93 @@ describe('Directional (Asymmetric) Chelation Spacing', () => {
     assert.equal(scheduleResult.success, true);
     assert.equal(validateSchedule(scheduleResult).valid, true);
     clearCustomMedications();
+  });
+});
+
+describe('Dose integrity and review exports', () => {
+  test('custom fluoroquinolone 3x/day any time plus calcium 2x/day never merges doses', (t) => {
+    t.after(clearCustomMedications);
+    const med = addCustomMedication({
+      name: 'Example antibiotic', drugClass: DRUG_CLASSES.FLUOROQUINOLONE,
+      dosesPerDay: 3, timingPreference: 'any',
+    });
+    for (const ids of [[med.id, 'calcium-carbonate'], ['calcium-carbonate', med.id]]) {
+      const result = generateSchedule(ids);
+      assert.deepEqual(result.schedule.filter((e) => e.drugId === med.id).map((e) => e.hour), [8, 14, 20]);
+      assert.deepEqual(result.schedule.filter((e) => e.drugId === 'calcium-carbonate').map((e) => e.hour), [22]);
+      assert.deepEqual(result.unscheduledDoses.map((e) => e.drugId), ['calcium-carbonate']);
+      assert.equal(result.schedule.length + result.unscheduledDoses.length, 5);
+      assert.equal(result.totalDoses, 5);
+      assert.equal(result.timingResolved, false);
+      assert.equal(result.success, false);
+      assert.equal(validateSchedule(result).valid, false);
+      assert.match(scheduleToCSV(result), /UNSCHEDULED.*Calcium Carbonate/);
+      assert.match(scheduleToPrintableHTML(result), /Unscheduled: Calcium Carbonate/);
+      assert.deepEqual(JSON.parse(scheduleToJSON(result)).unscheduledDoses, result.unscheduledDoses);
+    }
+  });
+
+  test('same-drug validation checks duplicates, minimum gaps and daily wrap', () => {
+    for (const [a, b, valid] of [[22, 22, false], [8, 11, false], [23, 1, false], [8, 12, true]]) {
+      const schedule = [a, b].map((hour) => ({ drugId: 'calcium-carbonate', hour }));
+      assert.equal(validateSchedule({ schedule, conflicts: [] }).valid, valid);
+    }
+  });
+
+  test('even a single-drug shortage is explicit and precedes all CSV rows', () => {
+    const result = generateSchedule(['metformin'], { wakeTime: 8, bedTime: 9 });
+    assert.equal(result.unscheduledDoses.length, 1);
+    assert.equal(result.timingResolved, false);
+    assert.equal(result.success, false);
+    const csv = scheduleToCSV(result);
+    assert.match(csv, /REVIEW ONLY[\s\S]*UNSCHEDULED[\s\S]*Not medical advice[\s\S]*"Time"/);
+  });
+
+  for (const drug of ['levothyroxine', 'ciprofloxacin']) {
+    test(`${drug} plus Tums names the incomplete pair before CSV schedule rows`, () => {
+      const result = generateSchedule([drug, 'calcium-antacid']);
+      assert.equal(result.timingResolved, false);
+      const csv = scheduleToCSV(result);
+      const beforeRows = csv.slice(0, csv.indexOf('"Time"'));
+      assert.match(beforeRows, /^"\*\*\* REVIEW ONLY/);
+      assert.match(beforeRows, /UNRESOLVED.*Calcium Antacid \(Tums\)/);
+      assert.match(beforeRows, new RegExp(drug, 'i'));
+      assert.match(beforeRows, /UNSCHEDULED.*Tums/);
+      assert.match(beforeRows, /Not medical advice/);
+    });
+  }
+
+  test('CSV protects all text cells including whitespace prefixes without altering JSON', (t) => {
+    t.after(clearCustomMedications);
+    const med = addCustomMedication({ name: '=1+1', typicalDose: '+2', drugClass: '@Example' });
+    const result = generateSchedule([med.id]);
+    assert.match(scheduleToCSV(result), /"'=1\+1","'\+2","'@Example"/);
+    assert.match(result.reviewNotes.join(' '), /limited class-based checks/);
+    for (const prefix of ['=', '+', '-', '@', '\t', '\r', '\n', '  =', '  \t', ' \r', '  @']) {
+      const value = prefix + '1,"quoted"';
+      result.schedule[0].drugName = value;
+      assert.ok(scheduleToCSV(result).includes(`"'${prefix}1,""quoted"""`));
+      assert.equal(JSON.parse(scheduleToJSON(result)).schedule[0].drugName, value);
+    }
+    assert.match(scheduleToCSV(generateSchedule([])), /Not medical advice/);
+  });
+
+  test('premeal and named meal instructions use the exact plotted meal hours', () => {
+    const result = generateSchedule(['omeprazole', 'metformin', 'acetaminophen']);
+    const ppi = result.schedule.find((e) => e.drugId === 'omeprazole');
+    assert.equal(ppi.hour, 6);
+    assert.match(ppi.instructions.join(' '), /before breakfast/);
+    for (const dose of result.schedule.filter((e) => e.drugId !== 'omeprazole')) {
+      for (const meal of result.meals) {
+        if (dose.hour !== meal.hour) assert.doesNotMatch(dose.instructions.join(' '), new RegExp(meal.name, 'i'));
+      }
+    }
+    const meals = [{ name: 'Breakfast', hour: 9 }, { name: 'Lunch', hour: 13 }, { name: 'Dinner', hour: 19 }];
+    assert.equal(generateSchedule(['omeprazole'], { meals }).schedule[0].hour, 8);
+    assert.equal(generateSchedule(['levothyroxine'], { meals }).schedule[0].hour, 8);
+    assert.equal(generateSchedule(['omeprazole'], { meals: [] }).timingResolved, false);
+    const lunchOnly = generateSchedule(['omeprazole'], { meals: [meals[1]] });
+    assert.equal(lunchOnly.schedule[0].hour, 12);
+    assert.match(lunchOnly.schedule[0].instructions.join(' '), /before lunch/);
   });
 });

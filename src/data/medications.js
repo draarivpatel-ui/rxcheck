@@ -86,6 +86,7 @@ export const MEDICATIONS = [
   },
   {
     id: 'clopidogrel',
+    prodrug: true,
     name: 'Clopidogrel',
     generic: 'clopidogrel bisulfate',
     drugClass: DRUG_CLASSES.ANTIPLATELET,
@@ -98,7 +99,7 @@ export const MEDICATIONS = [
     serotonergicLoad: 0,
     absorptionNotes: [],
     duplicatesWith: [DRUG_CLASSES.ANTIPLATELET, DRUG_CLASSES.ANTICOAGULANT],
-    notes: 'Prodrug activated by CYP2C19. PPI interaction reduces efficacy.',
+    notes: 'Prodrug activated by CYP2C19. Ask a pharmacist to review potential interactions.',
   },
   {
     id: 'apixaban',

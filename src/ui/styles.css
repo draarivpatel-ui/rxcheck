@@ -11,6 +11,7 @@
   --color-bg: #f7f5ee;
   --color-surface: #fffdf6;
   --color-surface-hover: #f0ece0;
+  --color-input-border: #777366;
   --color-border: #d8d2c0;
   --color-border-focus: #07534e;
   --color-text: #1d1b16;
@@ -50,6 +51,7 @@
   --color-bg: #141816;
   --color-surface: #1d2420;
   --color-surface-hover: #2a332d;
+  --color-input-border: #89998f;
   --color-border: #3a443c;
   --color-border-focus: #7fc4bb;
   --color-text: #efece3;
@@ -253,6 +255,7 @@ body {
 
 /* Panels */
 .panel {
+  min-width: 0;
   padding: 20px;
 }
 
@@ -364,7 +367,7 @@ body {
 .med-search input {
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-input-border);
   border-radius: var(--radius-md);
   font-size: 14px;
   font-family: var(--font-sans);
@@ -945,6 +948,7 @@ body {
 }
 
 .schedule-timeline {
+  overflow-x: auto;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -953,6 +957,7 @@ body {
 }
 
 .schedule-timeline svg {
+  min-width: 800px;
   width: 100%;
   height: auto;
   display: block;
@@ -1041,18 +1046,15 @@ body {
   font-weight: 600;
 }
 
-.schedule-status-clear {
-  background: var(--color-success-bg);
-  border: 1px solid var(--color-success);
-  border-left: 4px solid var(--color-success);
-  color: var(--color-success);
+.schedule-status-timed {
+  background: var(--color-info-bg);
+  border-left: 4px solid var(--color-info);
+  color: var(--color-text);
 }
 
-.schedule-status-warning {
-  background: var(--color-warning-bg);
-  border: 1px solid var(--color-warning);
-  border-left: 4px solid var(--color-warning);
-  color: var(--color-warning);
+.schedule-status-badge p {
+  font-weight: 400;
+  margin-top: 4px;
 }
 
 .schedule-status-error {
@@ -1219,53 +1221,32 @@ body {
   color: var(--color-text);
 }
 
-/* Modal */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 20px;
+/* Inline tour, directly before the evidence in the active tab. */
+.demo-panel {
+  margin-bottom: 16px;
 }
 
-.modal {
-  background: var(--color-surface);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
+.demo-card {
   width: 100%;
-  max-width: 520px;
-  max-height: 90vh;
-  display: flex;
-  flex-direction: column;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
 }
 
-.modal-header {
+.demo-header, .demo-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 20px 24px;
-  border-bottom: 1px solid var(--color-border);
 }
 
-.modal-header h2 {
+.demo-header h2 {
   font-size: 18px;
-  font-weight: 700;
 }
 
-.modal-body {
-  padding: 24px;
-  flex: 1;
-  overflow-y: auto;
-}
-
-.modal-footer {
-  display: flex;
-  justify-content: space-between;
-  padding: 16px 24px;
-  border-top: 1px solid var(--color-border);
+.demo-body {
+  margin: 8px 0 12px;
 }
 
 .demo-progress {
@@ -1458,7 +1439,7 @@ body {
 /* Print styles */
 @media print {
   .app-header, .app-footer, .panel-left, .tab-nav, .schedule-controls,
-  .disclaimer-banner, .toast-container, .modal-overlay {
+  .disclaimer-banner, .toast-container, .demo-panel {
     display: none !important;
   }
 
@@ -1476,7 +1457,7 @@ body {
   }
 }
 
-/* === Editorial ledger refinement + Caregiver Overview (rxcheck-v4) === */
+/* === Editorial ledger refinement + Caregiver Overview === */
 
 .logo-text h1,
 .overview-title,
@@ -1676,7 +1657,10 @@ body {
 .overview-example-note {
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--color-text-muted);
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+  border-left: 3px solid var(--color-warning);
+  padding: 6px 10px;
   margin: 0 0 8px;
 }
 
@@ -1771,11 +1755,50 @@ body {
   line-height: 1.4;
 }
 
+#overview-presets-btn, #overview-day-toggle {
+  display: none;
+}
+
+.tab-pane, #overview, #demo-modal, #preset-grid, #med-search-input {
+  scroll-margin-top: 76px;
+}
+
+.panel-center {
+  overflow-wrap: anywhere;
+}
+
 /* Mobile + tablet: overview first, before the long medication list */
 @media (max-width: 768px) {
   .app-main {
     display: flex;
     flex-direction: column;
+  }
+
+  .tab-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tab-btn {
+    justify-content: center;
+    padding: 10px 4px;
+    white-space: normal;
+  }
+
+  .overview-actions {
+    flex-wrap: wrap;
+  }
+
+  #overview-presets-btn, #overview-day-toggle {
+    display: inline-flex;
+  }
+
+  .overview-grid:not(.expanded) {
+    display: none;
+  }
+
+  .overview-grid.expanded {
+    margin-top: 10px;
   }
 
   .panel-center {

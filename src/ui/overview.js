@@ -55,6 +55,9 @@ export function caregiverSentence(pair) {
   if (tags.includes('bleeding')) {
     return `Taking ${a} and ${b} together can increase the risk of bleeding.`;
   }
+  if (tags.includes('acid-suppression')) {
+    return `Acid suppression can affect absorption even when ${a} and ${b} are spaced apart. Ask about monitoring.`;
+  }
   if (tags.includes('absorption')) {
     return `Taking ${a} too close to ${b} can keep the body from absorbing the medicine properly.`;
   }
@@ -84,7 +87,7 @@ export function topAlert(analysis, schedule) {
   if (!pair) return null;
 
   const timing =
-    pair.tags.includes('absorption') &&
+    pair.tags.includes('absorption') && !pair.tags.includes('acid-suppression') &&
     Boolean(schedule) &&
     schedule.conflicts.some((c) =>
       [c.drugA, c.drugB].every((id) => [pair.drugA, pair.drugB].includes(id))

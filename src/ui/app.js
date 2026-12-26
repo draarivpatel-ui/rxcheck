@@ -151,6 +151,18 @@ function bindEvents() {
         clearAllMeds();
         return;
       }
+      if (e.target.closest('#overview-presets-btn')) {
+        $('#preset-grid').scrollIntoView({ block: 'start' });
+        return;
+      }
+      const dayToggle = e.target.closest('#overview-day-toggle');
+      if (dayToggle) {
+        const expanded = dayToggle.getAttribute('aria-expanded') !== 'true';
+        dayToggle.setAttribute('aria-expanded', String(expanded));
+        dayToggle.textContent = expanded ? 'Hide daily doses' : 'Show daily doses';
+        $('#overview-day').classList.toggle('expanded', expanded);
+        return;
+      }
       if (e.target.closest('#overview-edit-btn')) {
         const input = $('#med-search-input');
         if (input) {
@@ -489,7 +501,7 @@ function renderInteractions() {
           <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
           <polyline points="22 4 12 14.01 9 11.01"/>
         </svg>
-        <h3>No Adverse Interactions Found</h3>
+        <h3>No adverse matches in the available rules</h3>
         <p>${summary.beneficial > 0 ? 'No harmful interactions detected. Beneficial combinations are noted below.' : 'No interactions found between the selected medications in our database.'}</p>
       </div>
     `;
@@ -684,7 +696,7 @@ function renderNetwork() {
       stroke-width="${getEdgeWidth(edge.severity)}"
       stroke-opacity="0.6"${dashArray}
     >
-      <title>${escapeHtml(titleText)}</title>
+      <title>${escapeHtml(titleText)}. ${escapeHtml(edge.mechanism)}</title>
     </line>`;
 
     // Add enzyme label at midpoint for CYP edges
@@ -832,6 +844,11 @@ function spacingPillsForEntry(entry, conflicts) {
     } else {
       continue;
     }
+    if (getMedication(c.drugA).drugClass === 'Proton Pump Inhibitor' ||
+        getMedication(c.drugB).drugClass === 'Proton Pump Inhibitor') {
+      pills.push(`ask about monitoring with ${other}`);
+      continue;
+    }
     const text =
       before === after
         ? `space at least ${before}h from ${other}`
@@ -864,6 +881,7 @@ function renderOverview() {
       <h2 class="overview-title">${state.activePreset ? `Example: ${escapeHtml(getPreset(state.activePreset).name)}` : 'Medication Overview'}</h2>
       <div class="overview-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="overview-edit-btn">Edit medications</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="overview-presets-btn">Presets</button>
         <button type="button" class="btn btn-danger btn-sm" id="overview-clear-btn">Clear all</button>
       </div>
     </div>
@@ -883,7 +901,7 @@ function renderOverview() {
   } else {
     html += `
       <div class="overview-alert overview-alert-none">
-        <p class="overview-sentence">No harmful interactions found for these medicines in this database.</p>
+        <p class="overview-sentence">No adverse matches in the available rules.</p>
         <span class="overview-spacing-badge spacing-review">Not a guarantee of safety. Confirm with a pharmacist.</span>
       </div>
     `;
@@ -907,15 +925,18 @@ function renderOverview() {
     </div>
   `;
 
-  if (schedule && schedule.schedule.length > 0) {
+  if (schedule) {
+    for (const note of schedule.reviewNotes) {
+      html += `<p class="overview-clinician-note">${escapeHtml(note)}</p>`;
+    }
     html += `
       <h3 class="overview-schedule-title">Day's Medication Schedule</h3>
       <p class="overview-example-note">Example schedule only. Not a prescription. Confirm every dose time with a pharmacist.</p>
     `;
 
     const majorNonTiming = schedule.nonTimingMajorInteractions || [];
-    if (majorNonTiming.length > 0 || schedule.unresolvedConflicts.length > 0) {
-      const bits = [];
+    if (majorNonTiming.length > 0 || !schedule.timingResolved) {
+      const bits = schedule.unscheduledDoses.map((d) => `unscheduled dose of ${d.drugName} ${d.dose}`);
       if (majorNonTiming.length > 0) {
         bits.push(`${majorNonTiming.length} major interaction${majorNonTiming.length === 1 ? '' : 's'} cannot be resolved by spacing`);
       }
@@ -934,7 +955,8 @@ function renderOverview() {
       { name: 'Bedtime', test: (h) => h >= 21 },
     ];
 
-    html += '<div class="overview-grid">';
+    html += `<button class="btn btn-secondary btn-sm" id="overview-day-toggle" aria-expanded="false" aria-controls="overview-day">Show daily doses</button>
+      <div class="overview-grid" id="overview-day">`;
     for (const col of columns) {
       const entries = schedule.schedule.filter((e) => col.test(e.hour));
       html += `
@@ -987,8 +1009,8 @@ function handleGenerateSchedule() {
   renderSchedule();
   switchTab('schedule');
 
-  if (state.scheduleResult.clinicallyClear) {
-    showToast('Schedule generated successfully', 'success');
+  if (state.scheduleResult.success) {
+    showToast('Example timing complete. Review the findings.', 'success');
   } else if (
     state.scheduleResult.timingResolved &&
     state.scheduleResult.nonTimingMajorInteractions &&
@@ -1011,7 +1033,7 @@ function renderSchedule() {
           <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
         </svg>
         <h3>No Schedule Generated</h3>
-        <p>Add medications and click "Generate Schedule" to create a 24-hour timeline that resolves spacing conflicts while surfacing non-timing major clinical warnings.</p>
+        <p>Add medications and click "Generate Schedule" to create a 24-hour timeline for pharmacist review.</p>
       </div>
     `;
     exportButtons.style.display = 'none';
@@ -1023,25 +1045,20 @@ function renderSchedule() {
 
   let html = '';
 
-  // Clinical status badge: distinct from timing-only success
-  if (result.clinicallyClear) {
-    html += `
-      <div class="schedule-status-badge schedule-status-clear" role="status">
-        Schedule timed and clinically clear. No active major non-timing warnings.
-      </div>
-    `;
-  } else if (result.timingResolved && result.nonTimingMajorInteractions && result.nonTimingMajorInteractions.length > 0) {
-    html += `
-      <div class="schedule-status-badge schedule-status-warning" role="alert">
-        Timing conflicts resolved, but major non-timing clinical warnings require clinician review before use.
-      </div>
-    `;
-  } else {
-    html += `
-      <div class="schedule-status-badge schedule-status-error" role="alert">
-        Unresolved timing conflicts remain. Consult your pharmacist before use.
-      </div>
-    `;
+  $('#export-csv-btn').textContent = result.timingResolved ? 'CSV' : 'Review CSV';
+  const { moderate, minor } = result.warningCounts;
+  html += `
+    <div class="schedule-status-badge schedule-status-${result.timingResolved ? 'timed' : 'error'}" role="status">
+      ${result.timingResolved ? 'Example timing complete' : 'Incomplete timing. Review only.'}
+      <p>Review ${moderate} moderate and ${minor} minor findings with a pharmacist.</p>
+      ${result.reviewNotes.map((note) => `<p>${escapeHtml(note)}</p>`).join('')}
+    </div>
+  `;
+  if (result.unscheduledDoses.length) {
+    html += `<div class="schedule-conflict-warning" role="alert"><h4>Unscheduled doses</h4>
+      <ul>${result.unscheduledDoses.map((d) =>
+        `<li>${escapeHtml(d.drugName)} ${escapeHtml(d.dose)}. ${escapeHtml(d.reason)}</li>`
+      ).join('')}</ul></div>`;
   }
 
   // Non-timing MAJOR interaction alert banner (cannot be resolved by spacing)
@@ -1064,7 +1081,7 @@ function renderSchedule() {
     html += `
       <div class="schedule-conflict-warning">
         <h4>Unresolved Timing Conflicts</h4>
-        <p>The following medications could not be optimally spaced. Consult your pharmacist:</p>
+        <p>Ask a pharmacist to review these incomplete pairs.</p>
         <ul>
           ${result.unresolvedConflicts.map((c) => {
             const spacingNote =
@@ -1081,7 +1098,7 @@ function renderSchedule() {
   }
 
   // SVG Timeline
-  html += renderScheduleTimeline(result);
+  html += `<div class="schedule-timeline" role="region" aria-label="Dose timeline" tabindex="0">${renderScheduleTimeline(result)}</div>`;
 
   // Schedule list grouped by hour
   html += '<div class="schedule-list">';
@@ -1134,7 +1151,7 @@ function renderSchedule() {
       </div>
       <div class="summary-card">
         <div class="summary-count" style="color: ${result.unresolvedConflicts.length > 0 ? 'var(--color-warning)' : 'var(--color-success)'};">${result.conflicts.length - result.unresolvedConflicts.length}/${result.conflicts.length}</div>
-        <div class="summary-label">Timing Conflicts Resolved</div>
+        <div class="summary-label">Spacing checks met</div>
       </div>
     </div>
   `;
@@ -1145,8 +1162,8 @@ function renderSchedule() {
 function renderScheduleTimeline(result) {
   const width = 800;
   const height = 120;
-  const padding = 40;
-  const timelineWidth = width - 2 * padding;
+  const padding = 108;
+  const timelineWidth = width - padding - 30;
 
   // Map hours 0-24 to x positions
   function hourToX(hour) {
@@ -1154,11 +1171,7 @@ function renderScheduleTimeline(result) {
   }
 
   // Meal markers
-  const meals = [
-    { hour: 7, label: 'Breakfast', color: '#f39c12' },
-    { hour: 12, label: 'Lunch', color: '#e67e22' },
-    { hour: 18, label: 'Dinner', color: '#d35400' },
-  ];
+  const mealColors = ['#f39c12', '#e67e22', '#d35400'];
 
   // Group by drug for lane assignment
   const drugLanes = {};
@@ -1183,14 +1196,14 @@ function renderScheduleTimeline(result) {
     const x = hourToX(h);
     const label = h === 0 ? '12AM' : h === 12 ? '12PM' : h === 24 ? '12AM' : h > 12 ? `${h - 12}PM` : `${h}AM`;
     svg += `<line x1="${x}" y1="40" x2="${x}" y2="80" stroke="var(--color-border)" stroke-width="1"/>`;
-    svg += `<text x="${x}" y="95" text-anchor="middle" font-size="10" fill="var(--color-text-muted)">${label}</text>`;
+    svg += `<text x="${x}" y="95" text-anchor="middle" font-size="12" fill="var(--color-text-muted)">${label}</text>`;
   }
 
   // Meal markers
-  for (const meal of meals) {
+  for (const [index, meal] of result.meals.entries()) {
     const x = hourToX(meal.hour);
-    svg += `<line x1="${x}" y1="45" x2="${x}" y2="75" stroke="${meal.color}" stroke-width="2" stroke-dasharray="3,2"/>`;
-    svg += `<text x="${x}" y="35" text-anchor="middle" font-size="9" fill="${meal.color}">${meal.label}</text>`;
+    svg += `<line x1="${x}" y1="45" x2="${x}" y2="75" stroke="${mealColors[index % mealColors.length]}" stroke-width="2" stroke-dasharray="3,2"/>`;
+    svg += `<text x="${x}" y="35" text-anchor="middle" font-size="13" fill="var(--color-text)">${escapeHtml(meal.name)}</text>`;
   }
 
   // Drug lanes
@@ -1201,7 +1214,7 @@ function renderScheduleTimeline(result) {
     const color = getDrugColor(drugId);
 
     // Lane label
-    svg += `<text x="${padding - 8}" y="${y + laneHeight / 2 + 3}" text-anchor="end" font-size="9" font-weight="600" fill="var(--color-text-secondary)">${escapeHtml(truncateName(drug ? drug.name : drugId, 12))}</text>`;
+    svg += `<text x="${padding - 8}" y="${y + laneHeight / 2 + 3}" text-anchor="end" font-size="12" font-weight="600" fill="var(--color-text-secondary)">${escapeHtml(truncateName(drug ? drug.name : drugId, 12))}</text>`;
 
     // Lane background
     svg += `<rect x="${padding}" y="${y}" width="${timelineWidth}" height="${laneHeight}" rx="2" fill="var(--color-surface-hover)" opacity="0.5"/>`;
@@ -1224,7 +1237,7 @@ function renderScheduleTimeline(result) {
 function exportCSV() {
   if (!state.scheduleResult) return;
   const csv = scheduleToCSV(state.scheduleResult);
-  downloadFile(csv, 'rxcheck-schedule.csv', 'text/csv');
+  downloadFile(csv, state.scheduleResult.timingResolved ? 'rxcheck-schedule.csv' : 'rxcheck-review.csv', 'text/csv');
   showToast('CSV downloaded', 'success');
 }
 
@@ -1282,7 +1295,6 @@ function nextDemoStep() {
   if (state.demoStep < GUIDED_DEMO_STEPS.length - 1) {
     state.demoStep++;
     renderDemoStep();
-    executeDemoAction();
   } else {
     endDemo();
     showToast('Demo complete! Explore RxCheck on your own.', 'success');
@@ -1299,6 +1311,8 @@ function prevDemoStep() {
 function renderDemoStep() {
   const step = GUIDED_DEMO_STEPS[state.demoStep];
 
+  if (state.activePreset !== step.presetId) loadPreset(step.presetId, false);
+  switchTab(step.tabId);
   $('#demo-step-title').textContent = step.title;
   $('#demo-step-counter').textContent = `Step ${step.step} of ${GUIDED_DEMO_STEPS.length}`;
   $('#demo-description').textContent = step.description;
@@ -1306,30 +1320,7 @@ function renderDemoStep() {
 
   $('#demo-prev').disabled = state.demoStep === 0;
   $('#demo-next').textContent = state.demoStep === GUIDED_DEMO_STEPS.length - 1 ? 'Finish' : 'Next';
-}
-
-function executeDemoAction() {
-  const step = GUIDED_DEMO_STEPS[state.demoStep];
-
-  if (step.action === 'load-preset' && step.presetId) {
-    loadPreset(step.presetId);
-  } else if (step.action === 'click-tab' && step.tabId) {
-    switchTab(step.tabId);
-  }
-
-  // Highlight element if specified
-  if (step.highlight) {
-    const el = document.querySelector(step.highlight);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.style.outline = '2px solid var(--color-primary)';
-      el.style.outlineOffset = '4px';
-      setTimeout(() => {
-        el.style.outline = '';
-        el.style.outlineOffset = '';
-      }, 3000);
-    }
-  }
+  $('#demo-modal').scrollIntoView({ block: 'start' });
 }
 
 // === Toast ===
