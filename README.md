@@ -148,7 +148,7 @@ RxCheck is an educational tool only. It is not medical advice, diagnosis, or tre
 
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance as part of GenHacks 2026. AI assistants (Mistral Vibe and Devin) helped with code generation, test writing, the caregiver overview design, and documentation. All clinical content was curated from publicly available drug interaction references. The deterministic engine, database, and all decision logic were designed by a solo developer and verified by an automated test suite of 322 deterministic unit tests.
+This project was developed with AI assistance as part of GenHacks 2026. AI coding assistance under human direction helped with code generation, test writing, the caregiver overview design, and documentation. All clinical content was curated from publicly available drug interaction references. The deterministic engine, database, and all decision logic were designed by a solo developer and verified by an automated test suite of 322 deterministic unit tests.
 
 ## License
 

@@ -93,13 +93,13 @@ All clinical content was curated from publicly available sources:
 
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance. The AI assistants (Mistral Vibe and Devin) helped with:
+This project was developed with AI assistance. AI coding assistance under human direction helped with:
 
 - Code generation for the interaction engine, scheduling optimizer, and UI
 - Writing the 322 unit tests
 - Creating documentation and this submission pack
 - Designing the CSS theme system
-- Building the caregiver overview strip and plain-English alert sentences (Devin)
+- Building the caregiver overview strip and plain-English alert sentences
 
 All clinical content, interaction rules, and severity classifications were curated from publicly available drug interaction references by a solo developer and verified by an automated suite of 322 deterministic unit tests. The deterministic nature of the engine means all outputs are reproducible and auditable.
 
