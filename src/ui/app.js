@@ -21,7 +21,8 @@ import {
   detectAbsorptionConflicts,
   NON_TIMING_WARNING_TEXT,
 } from '../engine/scheduler.js';
-import { PATIENT_PRESETS, GUIDED_DEMO_STEPS, getPreset } from '../data/presets.js';
+import { PATIENT_PRESETS, GUIDED_DEMO_STEPS, getPreset, DEFAULT_PRESET_ID } from '../data/presets.js';
+import { topAlert } from './overview.js';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -71,7 +72,7 @@ function init() {
   populateCustomClasses();
   bindEvents();
   registerServiceWorker();
-  updateUI();
+  loadPreset(DEFAULT_PRESET_ID, false);
 }
 
 function populateCustomClasses() {
@@ -135,6 +136,31 @@ function bindEvents() {
   // Clear all
   $('#clear-all-btn').addEventListener('click', clearAllMeds);
 
+  // Overview actions (delegated: content re-renders)
+  const overviewEl = $('#overview');
+  if (overviewEl) {
+    overviewEl.addEventListener('click', (e) => {
+      const jump = e.target.closest('[data-jump]');
+      if (jump) {
+        switchTab(jump.dataset.jump);
+        const pane = $(`#pane-${jump.dataset.jump}`);
+        if (pane) pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      if (e.target.closest('#overview-clear-btn')) {
+        clearAllMeds();
+        return;
+      }
+      if (e.target.closest('#overview-edit-btn')) {
+        const input = $('#med-search-input');
+        if (input) {
+          input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          input.focus({ preventScroll: true });
+        }
+      }
+    });
+  }
+
   // Tabs
   $$('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -181,7 +207,7 @@ function renderPresets() {
   }
 }
 
-function loadPreset(presetId) {
+function loadPreset(presetId, announce = true) {
   const preset = getPreset(presetId);
   if (!preset) return;
 
@@ -196,10 +222,20 @@ function loadPreset(presetId) {
   });
 
   updateUI();
-  showToast(`Loaded: ${preset.name}`, 'success');
+  if (announce) {
+    showToast(`Loaded: ${preset.name}`, 'success');
+  }
 
   // Auto-switch to interactions tab
   switchTab('interactions');
+
+  // Reset scroll so new findings are never hidden by a previous scroll position
+  const center = $('.panel-center');
+  if (center) center.scrollTop = 0;
+  if (announce && window.matchMedia('(max-width: 768px)').matches) {
+    const overview = $('#overview');
+    if (overview) overview.scrollIntoView({ block: 'start' });
+  }
 }
 
 // === Medication Search ===
@@ -325,7 +361,27 @@ function updateUI() {
   updateMedCount();
   renderSelectedMeds();
   runAnalysis();
+  state.scheduleResult = state.selectedMeds.length ? generateSchedule(state.selectedMeds) : null;
+  syncPresetIndicator();
+  renderOverview();
+  renderSchedule();
   updateScheduleButton();
+}
+
+function syncPresetIndicator() {
+  const selected = [...state.selectedMeds].sort().join('|');
+  let matched = null;
+  for (const preset of PATIENT_PRESETS) {
+    if ([...preset.medications].sort().join('|') === selected) {
+      matched = preset.id;
+      break;
+    }
+  }
+  state.activePreset = matched;
+  $$('.preset-card').forEach((card) => {
+    const id = card.id.replace('preset-', '');
+    card.classList.toggle('active', id === matched);
+  });
 }
 
 function updateMedCount() {
@@ -374,28 +430,16 @@ function updateScheduleButton() {
 
 // === Analysis ===
 function runAnalysis() {
-  if (state.selectedMeds.length === 0) {
-    state.analysisResult = null;
-    renderInteractions();
-    renderNetwork();
-    renderRisk();
-    return;
-  }
-
-  state.analysisResult = analyzeInteractions(state.selectedMeds);
+  state.analysisResult = state.selectedMeds.length ? analyzeInteractions(state.selectedMeds) : null;
   renderInteractions();
   renderNetwork();
   renderRisk();
 
-  // Update tab badge
-  const total = state.analysisResult.summary.total;
+  // Update tab badge (always reset so stale counts never survive a clear)
+  const total = state.analysisResult?.summary.total ?? 0;
   const badge = $('#interaction-badge');
-  if (total > 0) {
-    badge.textContent = total;
-    badge.style.display = 'inline-flex';
-  } else {
-    badge.style.display = 'none';
-  }
+  badge.textContent = total;
+  badge.style.display = total > 0 ? 'inline-flex' : 'none';
 }
 
 function renderInteractions() {
@@ -767,6 +811,154 @@ function renderRiskGauge(title, riskData) {
       ${drugList}
     </div>
   `;
+}
+
+
+// === Caregiver Overview ===
+function spacingPillsForEntry(entry, conflicts) {
+  const pills = [];
+  for (const c of conflicts) {
+    let other = null;
+    let before = 0;
+    let after = 0;
+    if (c.drugA === entry.drugId) {
+      other = c.drugBName;
+      before = c.minHoursBefore;
+      after = c.minHoursAfter;
+    } else if (c.drugB === entry.drugId) {
+      other = c.drugAName;
+      before = c.minHoursAfter;
+      after = c.minHoursBefore;
+    } else {
+      continue;
+    }
+    const text =
+      before === after
+        ? `space at least ${before}h from ${other}`
+        : `at least ${before}h before or ${after}h after ${other}`;
+    pills.push(text);
+  }
+  return pills;
+}
+
+function renderOverview() {
+  const container = $('#overview');
+  if (!container) return;
+
+  if (!state.analysisResult || state.selectedMeds.length === 0) {
+    container.innerHTML = '';
+    container.style.display = 'none';
+    return;
+  }
+  container.style.display = 'block';
+
+  const analysis = state.analysisResult;
+  const schedule = state.scheduleResult;
+  const alert = topAlert(analysis, schedule);
+  const summary = analysis.summary;
+
+  let html = '<div class="overview-inner">';
+
+  html += `
+    <div class="overview-topline">
+      <h2 class="overview-title">${state.activePreset ? `Example: ${escapeHtml(getPreset(state.activePreset).name)}` : 'Medication Overview'}</h2>
+      <div class="overview-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="overview-edit-btn">Edit medications</button>
+        <button type="button" class="btn btn-danger btn-sm" id="overview-clear-btn">Clear all</button>
+      </div>
+    </div>
+  `;
+
+  if (alert) {
+    const severityClass = alert.pair.severity.toLowerCase();
+    const spacingBadge = alert.timing
+      ? '<span class="overview-spacing-badge spacing-yes">Spacing can help</span>'
+      : '<span class="overview-spacing-badge spacing-no">Clinician review: spacing cannot resolve this</span>';
+    html += `
+      <div class="overview-alert overview-alert-${escapeHtml(severityClass)}">
+        <p class="overview-sentence">${escapeHtml(alert.sentence)}</p>
+        ${spacingBadge}
+      </div>
+    `;
+  } else {
+    html += `
+      <div class="overview-alert overview-alert-none">
+        <p class="overview-sentence">No harmful interactions found for these medicines in this database.</p>
+        <span class="overview-spacing-badge spacing-review">Not a guarantee of safety. Confirm with a pharmacist.</span>
+      </div>
+    `;
+  }
+
+  const timingCount = schedule ? schedule.conflicts.length : 0;
+  html += `
+    <div class="overview-stats" role="group" aria-label="Interaction totals">
+      <button type="button" class="overview-stat overview-stat-major" data-jump="interactions">
+        <span class="overview-stat-count">${summary.major}</span><span class="overview-stat-label">Major</span>
+      </button>
+      <button type="button" class="overview-stat overview-stat-moderate" data-jump="interactions">
+        <span class="overview-stat-count">${summary.moderate}</span><span class="overview-stat-label">Moderate</span>
+      </button>
+      <button type="button" class="overview-stat overview-stat-minor" data-jump="interactions">
+        <span class="overview-stat-count">${summary.minor}</span><span class="overview-stat-label">Minor</span>
+      </button>
+      <button type="button" class="overview-stat overview-stat-timing" data-jump="schedule">
+        <span class="overview-stat-count">${timingCount}</span><span class="overview-stat-label">Spacing</span>
+      </button>
+    </div>
+  `;
+
+  if (schedule && schedule.schedule.length > 0) {
+    html += `
+      <h3 class="overview-schedule-title">Day's Medication Schedule</h3>
+      <p class="overview-example-note">Example schedule only. Not a prescription. Confirm every dose time with a pharmacist.</p>
+    `;
+
+    const majorNonTiming = schedule.nonTimingMajorInteractions || [];
+    if (majorNonTiming.length > 0 || schedule.unresolvedConflicts.length > 0) {
+      const bits = [];
+      if (majorNonTiming.length > 0) {
+        bits.push(`${majorNonTiming.length} major interaction${majorNonTiming.length === 1 ? '' : 's'} cannot be resolved by spacing`);
+      }
+      if (schedule.unresolvedConflicts.length > 0) {
+        bits.push(`${schedule.unresolvedConflicts.length} spacing conflict${schedule.unresolvedConflicts.length === 1 ? '' : 's'} could not be resolved`);
+      }
+      html += `
+        <p class="overview-clinician-note" role="alert">Clinician review needed before use: ${escapeHtml(bits.join('; '))}.</p>
+      `;
+    }
+
+    const columns = [
+      { name: 'Morning', test: (h) => h < 12 },
+      { name: 'Midday', test: (h) => h >= 12 && h < 17 },
+      { name: 'Evening', test: (h) => h >= 17 && h < 21 },
+      { name: 'Bedtime', test: (h) => h >= 21 },
+    ];
+
+    html += '<div class="overview-grid">';
+    for (const col of columns) {
+      const entries = schedule.schedule.filter((e) => col.test(e.hour));
+      html += `
+        <div class="overview-col">
+          <div class="overview-col-head">${col.name}</div>
+          ${entries.length === 0 ? '<div class="overview-col-empty">No doses</div>' : entries.map((entry) => {
+            const pills = spacingPillsForEntry(entry, schedule.conflicts);
+            return `
+              <div class="overview-dose">
+                <div class="overview-dose-time">${escapeHtml(entry.timeLabel)}</div>
+                <div class="overview-dose-name">${escapeHtml(entry.drugName)}</div>
+                <div class="overview-dose-detail">${escapeHtml(entry.dose)}</div>
+                ${pills.map((t) => `<span class="overview-spacing-pill">${escapeHtml(t)}</span>`).join('')}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+    html += '</div>';
+  }
+
+  html += '</div>';
+  container.innerHTML = html;
 }
 
 // === Tabs ===

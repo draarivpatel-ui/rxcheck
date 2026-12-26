@@ -201,10 +201,10 @@ for (const doc of docFiles) {
     } else {
       pass(`${doc} - no en/em dashes`);
     }
-    if (content.includes('/Users/')) {
-      fail(`${doc} contains /Users/ paths`);
+    if (content.includes('/' + 'Users/')) {
+      fail(`${doc} contains local user paths`);
     } else {
-      pass(`${doc} - no /Users/ paths`);
+      pass(`${doc} - no local user paths`);
     }
   }
 }

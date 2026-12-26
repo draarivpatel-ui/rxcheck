@@ -1,6 +1,8 @@
 // RxCheck Patient Presets & Guided Demo
 // Pre-configured realistic scenarios for demonstration and testing.
 
+export const DEFAULT_PRESET_ID = 'senior-polypharmacy';
+
 export const PATIENT_PRESETS = [
   {
     id: 'senior-polypharmacy',
@@ -72,7 +74,7 @@ export const PATIENT_PRESETS = [
     description: '34-year-old on sertraline for depression catches a bad cold. Reaches for over-the-counter cold medicine. Hidden danger: many OTC products contain serotonergic ingredients.',
     age: 34,
     avatar: 'CF',
-    color: '#e67e22',
+    color: '#8a5600',
     conditions: ['Major Depressive Disorder', 'Upper Respiratory Infection'],
     medications: [
       'sertraline',
@@ -103,7 +105,7 @@ export const PATIENT_PRESETS = [
     description: '45-year-old with hypothyroidism takes levothyroxine plus calcium and iron supplements for bone health and anemia. Classic absorption conflict scenario.',
     age: 45,
     avatar: 'TS',
-    color: '#27ae60',
+    color: '#07534e',
     conditions: ['Hypothyroidism', 'Osteopenia', 'Iron Deficiency Anemia'],
     medications: [
       'levothyroxine',

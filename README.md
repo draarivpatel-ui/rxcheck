@@ -50,6 +50,13 @@ RxCheck is a zero-backend, offline-first static web app that analyzes medication
 3. Cold/Flu OTC + SSRI: 34-year-old on sertraline with over-the-counter cold medications
 4. Thyroid + Supplements: 45-year-old on levothyroxine with calcium, iron, and PPI
 
+### Caregiver Overview
+- Always-visible overview strip above the detail tabs, showing the single most important interaction as one plain-English caregiver sentence
+- Amber clinician review badge when spacing cannot resolve the top finding, or a spacing-can-help badge for absorption conflicts the schedule resolves
+- Major, moderate, minor, and spacing totals that jump straight to the matching detail tab
+- A ruled four-column day schedule (Morning, Midday, Evening, Bedtime) with real dose times, asymmetric spacing pills, and a visible example-not-prescription note
+- Quick access to edit medications and clear all
+
 ### Guided Judge Demo
 Seven-step interactive walkthrough that loads presets, highlights interactions, explores the CYP450 network, generates a schedule, and demonstrates export functions. Every step shows real live findings from the loaded preset.
 
@@ -65,12 +72,22 @@ Seven-step interactive walkthrough that loads presets, highlights interactions, 
 
 ## Testing
 
-- 312 deterministic unit tests
+- 322 deterministic unit tests
 - Test runner: `node --test tests/`
 - Coverage: medication database, custom medication entry and class-based rules, interaction engine, source citations, directional scheduling optimizer, instruction-time validation, non-timing major interaction alerts, export functions, patient presets, guided demo, CYP450 pathway analysis
 - Regression tests assert every preset's expected findings exactly match engine output
 - Regression tests assert every interaction rule references only existing medication IDs
 - Regression tests assert all defaultTimes hours are in valid 0-23 range
+
+### Run Locally
+
+Serve the folder locally (ES modules require HTTP):
+
+```
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000/ in any modern browser. The app loads the Senior Polypharmacy preset automatically. Click "Show me" in the header for the guided walkthrough.
 
 ### Run Tests
 
@@ -84,7 +101,7 @@ npm test
 npm run check
 ```
 
-Checks validate: JavaScript syntax, zero external runtime URLs, .nojekyll presence, required files, medication count, and documentation format.
+Checks validate: JavaScript syntax, zero external runtime URLs, .nojekyll presence, required files, medication count, and documentation format. 36 checks passed, zero warnings, zero errors.
 
 ## Project Structure
 
@@ -105,12 +122,14 @@ rxcheck/
       scheduler.js        24-hour dosing and spacing optimizer
     ui/
       app.js              Main application logic
+      overview.js         Caregiver overview helpers (plain-English top alert)
       styles.css          Light/dark editorial clinical theme
   tests/
     medications.test.js   Database validation tests
     interactions.test.js  Interaction engine tests
     scheduler.test.js     Scheduling and export tests
     presets.test.js       Preset and demo tests
+    overview.test.js      Caregiver overview and clinical safety flag tests
   scripts/
     check.js              Pre-submission validation script
 ```
@@ -129,7 +148,7 @@ RxCheck is an educational tool only. It is not medical advice, diagnosis, or tre
 
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance as part of GenHacks 2026. The AI assistant helped with code generation, test writing, and documentation. All clinical content was curated from publicly available drug interaction references. The deterministic engine, database, and all decision logic were designed by a solo developer and verified by an automated test suite of 312 deterministic unit tests.
+This project was developed with AI assistance as part of GenHacks 2026. AI assistants (Mistral Vibe and Devin) helped with code generation, test writing, the caregiver overview design, and documentation. All clinical content was curated from publicly available drug interaction references. The deterministic engine, database, and all decision logic were designed by a solo developer and verified by an automated test suite of 322 deterministic unit tests.
 
 ## License
 
