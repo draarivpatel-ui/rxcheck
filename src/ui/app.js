@@ -1,7 +1,16 @@
 // RxCheck Main Application
 // Zero external dependencies. All logic runs locally.
 
-import { MEDICATIONS, searchMedications, getMedication, getMedicationCount } from '../data/medications.js';
+import {
+  MEDICATIONS,
+  searchMedications,
+  getMedication,
+  getMedicationCount,
+  addCustomMedication,
+  removeCustomMedication,
+  clearCustomMedications,
+  getAvailableDrugClasses,
+} from '../data/medications.js';
 import { analyzeInteractions, SEVERITY, SEVERITY_SCORE } from '../engine/interactions.js';
 import {
   generateSchedule,
@@ -10,8 +19,33 @@ import {
   scheduleToPrintableHTML,
   formatHour,
   detectAbsorptionConflicts,
+  NON_TIMING_WARNING_TEXT,
 } from '../engine/scheduler.js';
 import { PATIENT_PRESETS, GUIDED_DEMO_STEPS, getPreset } from '../data/presets.js';
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+/**
+ * Deterministic accessible color assignment for any medication ID (54 built-in + custom).
+ */
+function getDrugColor(drugId) {
+  let hash = 2166136261;
+  for (let i = 0; i < drugId.length; i++) {
+    hash ^= drugId.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const hue = Math.round(Math.abs(hash * 137.508) % 360);
+  const saturation = 62 + (Math.abs(hash) % 14);
+  const lightness = hue >= 45 && hue <= 85 ? 38 : 44;
+  return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+}
 
 // === State ===
 const state = {
@@ -32,10 +66,21 @@ const $$ = (sel) => document.querySelectorAll(sel);
 // === Initialization ===
 function init() {
   loadTheme();
+  localStorage.removeItem('rxcheck-disclaimer-dismissed');
   renderPresets();
+  populateCustomClasses();
   bindEvents();
   registerServiceWorker();
   updateUI();
+}
+
+function populateCustomClasses() {
+  const select = $('#custom-med-class');
+  if (!select) return;
+  const classes = getAvailableDrugClasses();
+  select.innerHTML =
+    '<option value="Other / Custom">None / Other</option>' +
+    classes.map((cls) => `<option value="${escapeHtml(cls)}">${escapeHtml(cls)}</option>`).join('');
 }
 
 function loadTheme() {
@@ -58,16 +103,6 @@ function bindEvents() {
   // Theme toggle
   $('#theme-toggle').addEventListener('click', toggleTheme);
 
-  // Disclaimer close
-  $('#disclaimer-close').addEventListener('click', () => {
-    $('#disclaimer-banner').style.display = 'none';
-    localStorage.setItem('rxcheck-disclaimer-dismissed', 'true');
-  });
-
-  if (localStorage.getItem('rxcheck-disclaimer-dismissed') === 'true') {
-    $('#disclaimer-banner').style.display = 'none';
-  }
-
   // Medication search
   const searchInput = $('#med-search-input');
   searchInput.addEventListener('input', handleSearch);
@@ -77,6 +112,25 @@ function bindEvents() {
       $('#search-results').classList.remove('visible');
     }
   });
+
+  // Custom medication entry
+  const toggleCustomBtn = $('#toggle-custom-med-btn');
+  const customForm = $('#custom-med-form');
+  const cancelCustomBtn = $('#custom-med-cancel');
+  if (toggleCustomBtn && customForm) {
+    toggleCustomBtn.addEventListener('click', () => {
+      const open = customForm.style.display === 'none';
+      customForm.style.display = open ? 'block' : 'none';
+      toggleCustomBtn.setAttribute('aria-expanded', String(open));
+      if (open) $('#custom-med-name').focus();
+    });
+    cancelCustomBtn.addEventListener('click', () => {
+      customForm.reset();
+      customForm.style.display = 'none';
+      toggleCustomBtn.setAttribute('aria-expanded', 'false');
+    });
+    customForm.addEventListener('submit', handleAddCustomMedication);
+  }
 
   // Clear all
   $('#clear-all-btn').addEventListener('click', clearAllMeds);
@@ -131,8 +185,10 @@ function loadPreset(presetId) {
   const preset = getPreset(presetId);
   if (!preset) return;
 
+  clearCustomMedications();
   state.selectedMeds = [...preset.medications];
   state.activePreset = presetId;
+  state.scheduleResult = null;
 
   // Update active state on preset cards
   $$('.preset-card').forEach((card) => {
@@ -188,6 +244,48 @@ function handleSearch(e) {
   });
 }
 
+function handleAddCustomMedication(e) {
+  e.preventDefault();
+  if (state.selectedMeds.length >= 15) {
+    showToast('Maximum 15 medications allowed', 'error');
+    return;
+  }
+
+  const name = $('#custom-med-name').value.trim();
+  const drugClass = $('#custom-med-class').value;
+  const typicalDose = $('#custom-med-dose').value.trim();
+  const dosesPerDay = parseInt($('#custom-med-freq').value, 10) || 1;
+  const timingPreference = $('#custom-med-timing').value;
+
+  if (!name) {
+    showToast('Please enter a medication name', 'error');
+    return;
+  }
+
+  const med = addCustomMedication({
+    name,
+    drugClass,
+    typicalDose,
+    dosesPerDay,
+    timingPreference,
+  });
+
+  if (!med) return;
+
+  state.selectedMeds.push(med.id);
+  state.activePreset = null;
+  state.scheduleResult = null;
+  $$('.preset-card').forEach((card) => card.classList.remove('active'));
+
+  const form = $('#custom-med-form');
+  form.reset();
+  form.style.display = 'none';
+  $('#toggle-custom-med-btn').setAttribute('aria-expanded', 'false');
+
+  updateUI();
+  showToast(`Added custom medication: ${med.name}`, 'success');
+}
+
 function addMedication(medId) {
   if (state.selectedMeds.includes(medId)) return;
   if (state.selectedMeds.length >= 15) {
@@ -196,11 +294,16 @@ function addMedication(medId) {
   }
   state.selectedMeds.push(medId);
   state.activePreset = null;
+  state.scheduleResult = null;
   $$('.preset-card').forEach((card) => card.classList.remove('active'));
   updateUI();
 }
 
 function removeMedication(medId) {
+  const med = getMedication(medId);
+  if (med && med.isCustom) {
+    removeCustomMedication(medId);
+  }
   state.selectedMeds = state.selectedMeds.filter((id) => id !== medId);
   state.activePreset = null;
   $$('.preset-card').forEach((card) => card.classList.remove('active'));
@@ -209,6 +312,7 @@ function removeMedication(medId) {
 }
 
 function clearAllMeds() {
+  clearCustomMedications();
   state.selectedMeds = [];
   state.activePreset = null;
   state.scheduleResult = null;
@@ -249,11 +353,11 @@ function renderSelectedMeds() {
     return `
       <div class="med-chip">
         <div class="med-chip-info">
-          <div class="med-chip-name">${med.name}</div>
-          <div class="med-chip-class">${med.drugClass}</div>
-          <div class="med-chip-dose">${med.typicalDose} &bull; ${med.dosesPerDay}x/day</div>
+          <div class="med-chip-name">${escapeHtml(med.name)}${med.isCustom ? ' <span class="med-chip-custom-badge">Custom</span>' : ''}</div>
+          <div class="med-chip-class">${escapeHtml(med.drugClass)}</div>
+          <div class="med-chip-dose">${escapeHtml(med.typicalDose)} &bull; ${med.dosesPerDay}x/day</div>
         </div>
-        <button class="med-chip-remove" data-med-id="${med.id}" aria-label="Remove ${med.name}">&times;</button>
+        <button class="med-chip-remove" data-med-id="${escapeHtml(med.id)}" aria-label="Remove ${escapeHtml(med.name)}">&times;</button>
       </div>
     `;
   }).join('');
@@ -341,8 +445,8 @@ function renderInteractions() {
           <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
           <polyline points="22 4 12 14.01 9 11.01"/>
         </svg>
-        <h3>No Known Interactions</h3>
-        <p>No interactions found between the selected medications in our database.</p>
+        <h3>No Adverse Interactions Found</h3>
+        <p>${summary.beneficial > 0 ? 'No harmful interactions detected. Beneficial combinations are noted below.' : 'No interactions found between the selected medications in our database.'}</p>
       </div>
     `;
   }
@@ -370,6 +474,7 @@ function renderInteractions() {
         mechanism: dup.mechanism,
         action: dup.action,
         tags: [dup.type === 'same_class' ? 'duplicate' : 'overlap'],
+        references: dup.references,
       });
     }
   }
@@ -385,6 +490,7 @@ function renderInteractions() {
         mechanism: cyp.mechanism,
         action: cyp.action,
         tags: ['cyp', cyp.enzyme],
+        references: cyp.references,
       });
     }
   }
@@ -393,24 +499,37 @@ function renderInteractions() {
 }
 
 function renderInteractionCard(interaction) {
-  const severityClass = interaction.severity.toLowerCase();
-  const tags = (interaction.tags || []).map((t) => `<span class="interaction-tag">${t}</span>`).join('');
+  const isBeneficial =
+    interaction.severity === SEVERITY.NONE ||
+    (interaction.tags && interaction.tags.includes('beneficial'));
+  const severityClass = isBeneficial ? 'none' : interaction.severity.toLowerCase();
+  const badgeLabel = isBeneficial ? 'Beneficial / No Interaction Concern' : interaction.severity;
+  const tags = (interaction.tags || []).map((t) => `<span class="interaction-tag">${escapeHtml(t)}</span>`).join('');
+  const refs = (interaction.references || []).map((r) => escapeHtml(r)).join('; ');
+
+  const actionIcon = isBeneficial
+    ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+      </svg>`
+    : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+      </svg>`;
+  const actionHeading = isBeneficial ? 'Clinical note:' : 'Ask your pharmacist:';
 
   return `
-    <div class="interaction-card severity-${severityClass}">
+    <div class="interaction-card severity-${severityClass}${isBeneficial ? ' severity-beneficial' : ''}">
       <div class="interaction-header">
         <div class="interaction-drugs">
-          ${interaction.drugAName}<span class="drug-sep">+</span>${interaction.drugBName}
+          ${escapeHtml(interaction.drugAName)}<span class="drug-sep">+</span>${escapeHtml(interaction.drugBName)}
         </div>
-        <span class="severity-badge ${severityClass}">${interaction.severity}</span>
+        <span class="severity-badge ${severityClass}">${escapeHtml(badgeLabel)}</span>
       </div>
-      <div class="interaction-mechanism">${interaction.mechanism}</div>
-      <div class="interaction-action">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
-        </svg>
-        <div><strong>Ask your pharmacist:</strong> ${interaction.action}</div>
+      <div class="interaction-mechanism">${escapeHtml(interaction.mechanism)}</div>
+      <div class="interaction-action${isBeneficial ? ' interaction-action-beneficial' : ''}">
+        ${actionIcon}
+        <div><strong>${actionHeading}</strong> ${escapeHtml(interaction.action)}</div>
       </div>
+      ${refs ? `<div class="interaction-refs"><strong>Sources:</strong> ${refs}</div>` : ''}
       ${tags ? `<div class="interaction-tags">${tags}</div>` : ''}
     </div>
   `;
@@ -521,14 +640,14 @@ function renderNetwork() {
       stroke-width="${getEdgeWidth(edge.severity)}"
       stroke-opacity="0.6"${dashArray}
     >
-      <title>${titleText}</title>
+      <title>${escapeHtml(titleText)}</title>
     </line>`;
 
     // Add enzyme label at midpoint for CYP edges
     if (isCyp && edge.enzyme) {
       const midX = (edge.source.x + edge.target.x) / 2;
       const midY = (edge.source.y + edge.target.y) / 2;
-      svg += `<text x="${midX}" y="${midY - 4}" text-anchor="middle" font-size="9" font-weight="600" fill="var(--color-text-muted)" opacity="0.8">${edge.enzyme}</text>`;
+      svg += `<text x="${midX}" y="${midY - 4}" text-anchor="middle" font-size="9" font-weight="600" fill="var(--color-text-muted)" opacity="0.8">${escapeHtml(edge.enzyme)}</text>`;
     }
   }
 
@@ -548,9 +667,9 @@ function renderNetwork() {
     svg += `
       <g class="network-node">
         <circle cx="${node.x}" cy="${node.y}" r="28" fill="${color}" fill-opacity="0.15" stroke="${color}" stroke-width="2"/>
-        <text x="${node.x}" y="${node.y + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--color-text)">${truncateName(node.name, 10)}</text>
-        ${badgeText ? `<text x="${node.x}" y="${node.y + 40}" text-anchor="middle" font-size="8" fill="var(--color-text-muted)">${badgeText}</text>` : ''}
-        <title>${node.name} (${node.drug.drugClass})${badgeText ? ' - CYP: ' + badgeText : ''}</title>
+        <text x="${node.x}" y="${node.y + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--color-text)">${escapeHtml(truncateName(node.name, 10))}</text>
+        ${badgeText ? `<text x="${node.x}" y="${node.y + 40}" text-anchor="middle" font-size="8" fill="var(--color-text-muted)">${escapeHtml(badgeText)}</text>` : ''}
+        <title>${escapeHtml(node.name)} (${escapeHtml(node.drug.drugClass)})${badgeText ? ' - CYP: ' + escapeHtml(badgeText) : ''}</title>
       </g>
     `;
   }
@@ -589,12 +708,19 @@ function renderRisk() {
   }
 
   const risk = state.analysisResult.cumulativeRisk;
+  const heuristicLabel = risk.heuristicLabel || 'Educational Heuristic Burden Index (not a validated clinical risk score)';
 
-  let html = '<div class="risk-gauges">';
+  let html = `
+    <div class="heuristic-notice" role="note">
+      <strong>${escapeHtml(heuristicLabel)}.</strong>
+      Values below sum curated educational drug weights (0 to 3 per medication) to highlight overlapping risk domains and are not a substitute for validated clinical scoring tools.
+    </div>
+    <div class="risk-gauges">
+  `;
 
-  html += renderRiskGauge('QT Prolongation', risk.qt);
-  html += renderRiskGauge('Bleeding Risk', risk.bleeding);
-  html += renderRiskGauge('Serotonergic Load', risk.serotonergic);
+  html += renderRiskGauge('QT Prolongation Burden', risk.qt);
+  html += renderRiskGauge('Bleeding Risk Burden', risk.bleeding);
+  html += renderRiskGauge('Serotonergic Load Burden', risk.serotonergic);
 
   html += '</div>';
 
@@ -623,7 +749,7 @@ function renderRiskGauge(title, riskData) {
     ? `<div class="risk-drug-list">
         ${riskData.drugs.map((d) => `
           <div class="risk-drug-item">
-            <span class="risk-drug-name">${d.name}</span>
+            <span class="risk-drug-name">${escapeHtml(d.name)}</span>
             <span class="risk-drug-score">+${d.risk || d.load}</span>
           </div>
         `).join('')}
@@ -632,9 +758,9 @@ function renderRiskGauge(title, riskData) {
 
   return `
     <div class="risk-gauge">
-      <div class="risk-gauge-title">${title}</div>
+      <div class="risk-gauge-title">${escapeHtml(title)}</div>
       <div class="risk-gauge-value risk-${level}">${score}</div>
-      <div class="risk-gauge-label risk-${level}">${level} risk</div>
+      <div class="risk-gauge-label risk-${level}">${level} burden</div>
       <div class="risk-gauge-bar">
         <div class="risk-gauge-bar-fill risk-${level}" style="width: ${percentage}%"></div>
       </div>
@@ -699,6 +825,21 @@ function renderSchedule() {
 
   let html = '';
 
+  // Non-timing MAJOR interaction alert banner (cannot be resolved by spacing)
+  if (result.nonTimingMajorInteractions && result.nonTimingMajorInteractions.length > 0) {
+    html += `
+      <div class="schedule-major-alert" role="alert">
+        <h4>Active Major Interactions Cannot Be Resolved by Spacing</h4>
+        <p>${escapeHtml(result.nonTimingWarning || NON_TIMING_WARNING_TEXT)}</p>
+        <ul>
+          ${result.nonTimingMajorInteractions.map((item) => `
+            <li><strong>${escapeHtml(item.drugAName || item.inhibitorName || item.inducerName)}</strong> + <strong>${escapeHtml(item.drugBName || item.substrateName)}</strong>: ${escapeHtml(item.mechanism)}</li>
+          `).join('')}
+        </ul>
+      </div>
+    `;
+  }
+
   // Unresolved conflicts warning
   if (result.unresolvedConflicts.length > 0) {
     html += `
@@ -706,9 +847,15 @@ function renderSchedule() {
         <h4>Unresolved Timing Conflicts</h4>
         <p>The following medications could not be optimally spaced. Consult your pharmacist:</p>
         <ul>
-          ${result.unresolvedConflicts.map((c) => `
-            <li><strong>${c.drugAName}</strong> + <strong>${c.drugBName}</strong>: ${c.mechanism} (minimum ${c.minSpacing}h spacing)</li>
-          `).join('')}
+          ${result.unresolvedConflicts.map((c) => {
+            const spacingNote =
+              c.minHoursBefore !== undefined &&
+              c.minHoursAfter !== undefined &&
+              c.minHoursBefore !== c.minHoursAfter
+                ? `${c.minHoursBefore}h before or ${c.minHoursAfter}h after`
+                : `minimum ${c.minSpacing}h spacing`;
+            return `<li><strong>${escapeHtml(c.drugAName)}</strong> + <strong>${escapeHtml(c.drugBName)}</strong>: ${escapeHtml(c.mechanism)} (${spacingNote})</li>`;
+          }).join('')}
         </ul>
       </div>
     `;
@@ -726,20 +873,6 @@ function renderSchedule() {
     grouped[entry.hour].push(entry);
   }
 
-  const drugColors = {
-    'levothyroxine': '#27ae60',
-    'warfarin': '#c0392b',
-    'apixaban': '#c0392b',
-    'aspirin': '#e67e22',
-    'metformin': '#2980b9',
-    'atorvastatin': '#8e44ad',
-    'simvastatin': '#8e44ad',
-    'omeprazole': '#16a085',
-    'sertraline': '#e67e22',
-    'fluoxetine': '#e67e22',
-    'escitalopram': '#e67e22',
-  };
-
   for (const hour of Object.keys(grouped).sort((a, b) => Number(a) - Number(b))) {
     const entries = grouped[hour];
     html += `
@@ -747,15 +880,15 @@ function renderSchedule() {
         <div class="schedule-hour-label">${formatHour(Number(hour))}</div>
         <div class="schedule-hour-items">
           ${entries.map((entry) => {
-            const color = drugColors[entry.drugId] || 'var(--color-primary)';
+            const color = getDrugColor(entry.drugId);
             return `
               <div class="schedule-item">
                 <div class="schedule-item-dot" style="background: ${color}"></div>
                 <div class="schedule-item-info">
-                  <div class="schedule-item-name">${entry.drugName} <span class="text-muted" style="font-weight: 400;">${entry.dose}</span></div>
+                  <div class="schedule-item-name">${escapeHtml(entry.drugName)} <span class="text-muted" style="font-weight: 400;">${escapeHtml(entry.dose)}</span></div>
                   ${entry.instructions.length > 0 ? `
                     <ul class="schedule-item-instructions">
-                      ${entry.instructions.map((i) => `<li>${i}</li>`).join('')}
+                      ${entry.instructions.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}
                     </ul>
                   ` : ''}
                 </div>
@@ -782,7 +915,7 @@ function renderSchedule() {
       </div>
       <div class="summary-card">
         <div class="summary-count" style="color: ${result.unresolvedConflicts.length > 0 ? 'var(--color-warning)' : 'var(--color-success)'};">${result.conflicts.length - result.unresolvedConflicts.length}/${result.conflicts.length}</div>
-        <div class="summary-label">Conflicts Resolved</div>
+        <div class="summary-label">Timing Conflicts Resolved</div>
       </div>
     </div>
   `;
@@ -801,43 +934,12 @@ function renderScheduleTimeline(result) {
     return padding + (hour / 24) * timelineWidth;
   }
 
-  let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" style="margin-bottom: 16px;">`;
-
-  // Background bar
-  svg += `<rect x="${padding}" y="45" width="${timelineWidth}" height="30" rx="4" fill="var(--color-surface-hover)"/>`;
-
-  // Hour markers
-  for (let h = 0; h <= 24; h += 4) {
-    const x = hourToX(h);
-    const label = h === 0 ? '12AM' : h === 12 ? '12PM' : h === 24 ? '12AM' : h > 12 ? `${h - 12}PM` : `${h}AM`;
-    svg += `<line x1="${x}" y1="40" x2="${x}" y2="80" stroke="var(--color-border)" stroke-width="1"/>`;
-    svg += `<text x="${x}" y="95" text-anchor="middle" font-size="10" fill="var(--color-text-muted)">${label}</text>`;
-  }
-
   // Meal markers
   const meals = [
     { hour: 7, label: 'Breakfast', color: '#f39c12' },
     { hour: 12, label: 'Lunch', color: '#e67e22' },
     { hour: 18, label: 'Dinner', color: '#d35400' },
   ];
-
-  for (const meal of meals) {
-    const x = hourToX(meal.hour);
-    svg += `<line x1="${x}" y1="45" x2="${x}" y2="75" stroke="${meal.color}" stroke-width="2" stroke-dasharray="3,2"/>`;
-    svg += `<text x="${x}" y="35" text-anchor="middle" font-size="9" fill="${meal.color}">${meal.label}</text>`;
-  }
-
-  // Medication dots
-  const drugColors = {};
-  const palette = ['#0f4c81', '#c0392b', '#27ae60', '#e67e22', '#8e44ad', '#16a085', '#d35400', '#2980b9'];
-  let colorIndex = 0;
-
-  for (const entry of result.schedule) {
-    if (!drugColors[entry.drugId]) {
-      drugColors[entry.drugId] = palette[colorIndex % palette.length];
-      colorIndex++;
-    }
-  }
 
   // Group by drug for lane assignment
   const drugLanes = {};
@@ -850,10 +952,9 @@ function renderScheduleTimeline(result) {
 
   const laneHeight = 8;
   const maxLanes = Object.keys(drugLanes).length;
-  const svgHeight = Math.max(height, 100 + maxLanes * (laneHeight + 4));
+  const svgHeight = Math.max(height, 115 + maxLanes * (laneHeight + 6));
 
-  // Redraw with correct height
-  svg = `<svg viewBox="0 0 ${width} ${svgHeight}" xmlns="http://www.w3.org/2000/svg" style="margin-bottom: 16px;">`;
+  let svg = `<svg viewBox="0 0 ${width} ${svgHeight}" xmlns="http://www.w3.org/2000/svg" style="margin-bottom: 16px;">`;
 
   // Background bar
   svg += `<rect x="${padding}" y="45" width="${timelineWidth}" height="30" rx="4" fill="var(--color-surface-hover)"/>`;
@@ -878,10 +979,10 @@ function renderScheduleTimeline(result) {
   for (const [drugId, lane] of Object.entries(drugLanes)) {
     const drug = getMedication(drugId);
     const y = laneStartY + lane * (laneHeight + 6);
-    const color = drugColors[drugId];
+    const color = getDrugColor(drugId);
 
     // Lane label
-    svg += `<text x="${padding - 8}" y="${y + laneHeight / 2 + 3}" text-anchor="end" font-size="9" font-weight="600" fill="var(--color-text-secondary)">${truncateName(drug ? drug.name : drugId, 12)}</text>`;
+    svg += `<text x="${padding - 8}" y="${y + laneHeight / 2 + 3}" text-anchor="end" font-size="9" font-weight="600" fill="var(--color-text-secondary)">${escapeHtml(truncateName(drug ? drug.name : drugId, 12))}</text>`;
 
     // Lane background
     svg += `<rect x="${padding}" y="${y}" width="${timelineWidth}" height="${laneHeight}" rx="2" fill="var(--color-surface-hover)" opacity="0.5"/>`;
@@ -891,7 +992,7 @@ function renderScheduleTimeline(result) {
     for (const entry of entries) {
       const x = hourToX(entry.hour);
       svg += `<circle cx="${x}" cy="${y + laneHeight / 2}" r="5" fill="${color}" stroke="white" stroke-width="1.5">`;
-      svg += `<title>${entry.drugName} ${entry.dose} at ${entry.timeLabel}</title>`;
+      svg += `<title>${escapeHtml(entry.drugName)} ${escapeHtml(entry.dose)} at ${escapeHtml(entry.timeLabel)}</title>`;
       svg += `</circle>`;
     }
   }

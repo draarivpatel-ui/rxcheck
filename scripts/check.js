@@ -153,6 +153,7 @@ if (!externalUrlFound) {
 console.log('\n4. Required Files Check');
 const requiredFiles = [
   'index.html',
+  'LICENSE',
   'sw.js',
   'manifest.json',
   'package.json',
@@ -177,7 +178,7 @@ for (const file of requiredFiles) {
 console.log('\n5. Medication Database Check');
 try {
   const medContent = readFileSync(join(ROOT, 'src/data/medications.js'), 'utf-8');
-  const idMatches = medContent.match(/id:\s*['"][a-z-]+['"]/g) || [];
+  const idMatches = medContent.match(/id:\s*['"][a-z0-9-]+['"]/g) || [];
   const count = idMatches.length;
   if (count >= 40) {
     pass(`Medication database has ${count} entries (>= 40 required)`);
@@ -188,9 +189,9 @@ try {
   fail(`Could not read medications.js: ${e.message}`);
 }
 
-// === Check 6: No en/em dashes in docs ===
-console.log('\n6. Documentation Format Check');
-const docFiles = ['README.md', 'DEVPOST_SUBMISSION_PACK.md'];
+// === Check 6: No en/em dashes in docs or source ===
+console.log('\n6. Documentation & Punctuation Format Check');
+const docFiles = ['README.md', 'DEVPOST_SUBMISSION_PACK.md', 'index.html', 'LICENSE'];
 for (const doc of docFiles) {
   const docPath = join(ROOT, doc);
   if (existsSync(docPath)) {

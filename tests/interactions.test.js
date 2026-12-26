@@ -12,7 +12,12 @@ import {
   SEVERITY_SCORE,
   INTERACTION_RULES,
 } from '../src/engine/interactions.js';
-import { MEDICATIONS_BY_ID } from '../src/data/medications.js';
+import {
+  MEDICATIONS_BY_ID,
+  DRUG_CLASSES,
+  addCustomMedication,
+  clearCustomMedications,
+} from '../src/data/medications.js';
 
 describe('Interaction Rules Database', () => {
   test('has at least 50 interaction rules', () => {
@@ -54,6 +59,15 @@ describe('Interaction Rules Database', () => {
           `Rule references nonexistent drug ID: ${drugId} (pair: ${rule.pair.join(' + ')})`
         );
       }
+    }
+  });
+
+  test('every rule includes concise source references', () => {
+    for (const rule of INTERACTION_RULES) {
+      assert.ok(
+        Array.isArray(rule.references) && rule.references.length > 0,
+        `Rule ${rule.pair.join(' + ')} missing references`
+      );
     }
   });
 });
@@ -633,5 +647,95 @@ describe('Thyroid + Supplements Scenario', () => {
     ]);
     const absorptionTags = result.interactions.filter((i) => i.tags.includes('absorption'));
     assert.ok(absorptionTags.length >= 3, `Expected 3+ absorption interactions, got ${absorptionTags.length}`);
+  });
+});
+
+describe('Beneficial / Severity None Classification', () => {
+  test('vitamin-d3 + calcium-carbonate is classified as SEVERITY.NONE with beneficial tag', () => {
+    const result = analyzeInteractions(['vitamin-d3', 'calcium-carbonate']);
+    assert.equal(result.interactions.length, 1);
+    assert.equal(result.interactions[0].severity, SEVERITY.NONE);
+    assert.ok(result.interactions[0].tags.includes('beneficial'));
+    assert.equal(result.summary.major, 0);
+    assert.equal(result.summary.moderate, 0);
+    assert.equal(result.summary.minor, 0);
+    assert.equal(result.summary.total, 0);
+    assert.equal(result.summary.beneficial, 1);
+    assert.equal(result.summary.overallRisk, 'none');
+  });
+
+  test('cumulative risk includes honest educational heuristic burden index label', () => {
+    const risk = calculateCumulativeRisk(['warfarin', 'aspirin']);
+    assert.equal(
+      risk.heuristicLabel,
+      'Educational Heuristic Burden Index (not a validated clinical risk score)'
+    );
+  });
+
+  test('analyzed interactions include source references on pairwise, duplicate, and CYP results', () => {
+    const result = analyzeInteractions(['warfarin', 'ibuprofen', 'naproxen', 'fluoxetine', 'ondansetron']);
+    assert.ok(result.interactions.length > 0);
+    for (const item of result.interactions) {
+      assert.ok(Array.isArray(item.references) && item.references.length > 0);
+    }
+    assert.ok(result.duplicates.length > 0);
+    for (const dup of result.duplicates) {
+      assert.ok(Array.isArray(dup.references) && dup.references.length > 0);
+    }
+    assert.ok(result.cypInteractions.length > 0);
+    for (const cyp of result.cypInteractions) {
+      assert.ok(Array.isArray(cyp.references) && cyp.references.length > 0);
+    }
+  });
+});
+
+describe('Custom Medication Class-Based Interaction Checks', () => {
+  test('custom NSAID paired with warfarin triggers MAJOR bleeding class interaction', () => {
+    clearCustomMedications();
+    const celecoxib = addCustomMedication({
+      name: 'Celecoxib',
+      drugClass: DRUG_CLASSES.NSAID,
+      typicalDose: '200 mg',
+      dosesPerDay: 1,
+      timingPreference: 'with-food',
+    });
+    const result = analyzeInteractions([celecoxib.id, 'warfarin']);
+    assert.ok(result.summary.major >= 1, 'Expected MAJOR class interaction between custom NSAID and warfarin');
+    assert.ok(
+      result.interactions.some(
+        (i) => i.severity === SEVERITY.MAJOR && i.tags.includes('bleeding') && i.source === 'class-rule'
+      )
+    );
+    clearCustomMedications();
+  });
+
+  test('custom NSAID paired with ibuprofen triggers duplicate NSAID warning', () => {
+    clearCustomMedications();
+    const meloxicam = addCustomMedication({
+      name: 'Meloxicam',
+      drugClass: DRUG_CLASSES.NSAID,
+      typicalDose: '15 mg',
+      dosesPerDay: 1,
+    });
+    const result = analyzeInteractions([meloxicam.id, 'ibuprofen']);
+    assert.ok(result.duplicates.some((d) => d.type === 'same_class' && d.drugClass === DRUG_CLASSES.NSAID));
+    clearCustomMedications();
+  });
+
+  test('custom Tetracycline paired with calcium triggers chelation class interaction', () => {
+    clearCustomMedications();
+    const doxy = addCustomMedication({
+      name: 'Doxycycline',
+      drugClass: DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE,
+      typicalDose: '100 mg',
+      dosesPerDay: 2,
+    });
+    const result = analyzeInteractions([doxy.id, 'calcium-carbonate']);
+    assert.ok(
+      result.interactions.some(
+        (i) => i.severity === SEVERITY.MODERATE && i.tags.includes('absorption') && i.source === 'class-rule'
+      )
+    );
+    clearCustomMedications();
   });
 });

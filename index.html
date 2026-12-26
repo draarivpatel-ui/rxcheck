@@ -11,11 +11,10 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
-  <!-- Disclaimer Banner -->
-  <div class="disclaimer-banner" id="disclaimer-banner">
+  <!-- Disclaimer Banner (Always Visible) -->
+  <div class="disclaimer-banner" id="disclaimer-banner" role="note">
     <div class="disclaimer-content">
-      <strong>Educational Tool Only.</strong> RxCheck is not medical advice. Always consult your pharmacist or healthcare provider before making medication decisions.
-      <button class="disclaimer-close" id="disclaimer-close" aria-label="Dismiss disclaimer">&times;</button>
+      <span><strong>Educational Tool Only.</strong> RxCheck is not medical advice. Always consult your pharmacist or healthcare provider before making medication decisions.</span>
     </div>
   </div>
 
@@ -30,7 +29,6 @@
         </svg>
         <div class="logo-text">
           <h1>RxCheck</h1>
-          <span class="tagline">Medication Safety Analyzer</span>
         </div>
       </div>
     </div>
@@ -67,6 +65,50 @@
         <div class="med-search">
           <input type="text" id="med-search-input" placeholder="Search medications..." autocomplete="off">
           <div class="search-results" id="search-results"></div>
+        </div>
+        <div class="custom-med-wrap">
+          <button type="button" class="btn btn-secondary btn-sm btn-block" id="toggle-custom-med-btn" aria-expanded="false">+ Add Custom Medication</button>
+          <form class="custom-med-form" id="custom-med-form" style="display:none;">
+            <div class="custom-med-field">
+              <label for="custom-med-name">Medication Name</label>
+              <input type="text" id="custom-med-name" placeholder="e.g. Doxycycline" required maxlength="80" autocomplete="off">
+            </div>
+            <div class="custom-med-field">
+              <label for="custom-med-class">Drug Class (optional)</label>
+              <select id="custom-med-class">
+                <option value="Other / Custom">None / Other</option>
+              </select>
+            </div>
+            <div class="custom-med-row">
+              <div class="custom-med-field">
+                <label for="custom-med-dose">Dose</label>
+                <input type="text" id="custom-med-dose" placeholder="e.g. 100 mg" maxlength="40" autocomplete="off">
+              </div>
+              <div class="custom-med-field">
+                <label for="custom-med-freq">Frequency</label>
+                <select id="custom-med-freq">
+                  <option value="1">1x/day</option>
+                  <option value="2">2x/day</option>
+                  <option value="3">3x/day</option>
+                  <option value="4">4x/day</option>
+                </select>
+              </div>
+            </div>
+            <div class="custom-med-field">
+              <label for="custom-med-timing">Timing Preference</label>
+              <select id="custom-med-timing">
+                <option value="any">Any time</option>
+                <option value="morning">Morning</option>
+                <option value="evening">Evening</option>
+                <option value="with-food">With food</option>
+                <option value="empty-stomach">Empty stomach</option>
+              </select>
+            </div>
+            <div class="custom-med-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Add</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="custom-med-cancel">Cancel</button>
+            </div>
+          </form>
         </div>
         <div class="selected-meds" id="selected-meds">
           <div class="empty-state">
@@ -195,7 +237,7 @@
         <span class="footer-divider">&bull;</span>
         <span>Offline-first. Zero data collection.</span>
         <span class="footer-divider">&bull;</span>
-        <span>GenHacks 2026 - Health/Social Good Track</span>
+        <span>GenHacks 2026 - Healthcare &amp; Environmental Track</span>
       </div>
       <div class="footer-right">
         <span class="text-sm text-muted">v1.0.0 | Educational use only</span>
@@ -214,7 +256,7 @@
         <div class="demo-progress">
           <div class="demo-progress-bar" id="demo-progress-bar"></div>
         </div>
-        <p class="demo-step-counter" id="demo-step-counter">Step 1 of 6</p>
+        <p class="demo-step-counter" id="demo-step-counter">Step 1 of 7</p>
         <p class="demo-description" id="demo-description"></p>
       </div>
       <div class="modal-footer">

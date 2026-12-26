@@ -8,10 +8,17 @@ import {
   scheduleToJSON,
   scheduleToPrintableHTML,
   validateSchedule,
+  isDirectionalSpacingValid,
   formatHour,
   formatHour24,
   TIME_SLOTS,
+  NON_TIMING_WARNING_TEXT,
 } from '../src/engine/scheduler.js';
+import {
+  addCustomMedication,
+  clearCustomMedications,
+  DRUG_CLASSES,
+} from '../src/data/medications.js';
 
 describe('formatHour', () => {
   test('formats midnight correctly', () => {
@@ -528,5 +535,190 @@ describe('Complex Schedule Scenarios', () => {
     ]);
     assert.ok(result.schedule.length > 0);
     assert.equal(result.drugCount, 15);
+  });
+});
+
+describe('Metabolic CYP450 Interactions Not Resolved by Timing', () => {
+  test('omeprazole + clopidogrel produces zero absorption conflicts', () => {
+    const conflicts = detectAbsorptionConflicts(['omeprazole', 'clopidogrel']);
+    assert.equal(conflicts.length, 0, 'Metabolic CYP2C19 interaction must not be treated as an absorption spacing conflict');
+  });
+
+  test('omeprazole + clopidogrel schedule surfaces active non-timing MAJOR warning', () => {
+    const result = generateSchedule(['omeprazole', 'clopidogrel']);
+    assert.equal(result.conflicts.length, 0);
+    assert.ok(result.nonTimingMajorInteractions.length >= 1);
+    assert.equal(result.nonTimingWarning, NON_TIMING_WARNING_TEXT);
+    assert.ok(result.nonTimingWarning.includes('Timing separation cannot resolve metabolic interactions'));
+
+    const json = JSON.parse(scheduleToJSON(result));
+    assert.ok(json.nonTimingMajorInteractions.length >= 1);
+    assert.equal(json.nonTimingWarning, NON_TIMING_WARNING_TEXT);
+
+    const html = scheduleToPrintableHTML(result);
+    assert.ok(html.includes('Timing separation cannot resolve metabolic interactions'));
+  });
+});
+
+describe('Instruction-Time Consistency After Conflict Resolution', () => {
+  test('omeprazole shifted away from morning due to levothyroxine never says before breakfast', () => {
+    const result = generateSchedule(['levothyroxine', 'omeprazole']);
+    const ppiEntry = result.schedule.find((e) => e.drugId === 'omeprazole');
+    assert.ok(ppiEntry);
+    assert.ok(ppiEntry.hour >= 10, `Expected omeprazole shifted >= 4h from 6 AM, got ${ppiEntry.hour}`);
+    assert.equal(ppiEntry.hour, 17, 'Expected PPI to prefer 30-60 min before dinner (5 PM)');
+    assert.ok(
+      ppiEntry.instructions.some((i) => i.toLowerCase().includes('before dinner')),
+      `Expected before-dinner instruction at 5 PM, got: ${ppiEntry.instructions.join('; ')}`
+    );
+    assert.ok(
+      !ppiEntry.instructions.some((i) => i.toLowerCase().includes('before breakfast')),
+      `Must never output before breakfast when shifted to ${ppiEntry.timeLabel}`
+    );
+  });
+
+  test('calcium shifted by levothyroxine aligns to meal slots (lunch/dinner) with matching instructions', () => {
+    const result = generateSchedule(['levothyroxine', 'calcium-carbonate']);
+    const calciumEntries = result.schedule.filter((e) => e.drugId === 'calcium-carbonate');
+    assert.equal(calciumEntries.length, 2);
+    assert.equal(calciumEntries[0].hour, 12);
+    assert.equal(calciumEntries[1].hour, 18);
+    assert.ok(calciumEntries[0].instructions.some((i) => i.toLowerCase().includes('lunch')));
+    assert.ok(calciumEntries[1].instructions.some((i) => i.toLowerCase().includes('dinner')));
+  });
+
+  test('calcium forced to a non-meal slot explicitly notes with a snack or meal', () => {
+    const result = generateSchedule(['ciprofloxacin', 'calcium-carbonate']);
+    const calciumEntries = result.schedule.filter((e) => e.drugId === 'calcium-carbonate');
+    const nonMealEntry = calciumEntries.find((e) => e.hour !== 7 && e.hour !== 12 && e.hour !== 18);
+    assert.ok(nonMealEntry, 'Expected one calcium dose to land outside standard meals');
+    assert.ok(
+      nonMealEntry.instructions.some((i) => i.toLowerCase().includes('snack or meal')),
+      `Expected snack/meal note at ${nonMealEntry.timeLabel}, got: ${nonMealEntry.instructions.join('; ')}`
+    );
+  });
+});
+
+describe('Directional (Asymmetric) Chelation Spacing', () => {
+  test('isDirectionalSpacingValid enforces 2h before / 6h after for ciprofloxacin vs calcium', () => {
+    // Cipro 2h AFTER calcium (8 AM calcium, 10 AM cipro) -> FAILS
+    assert.equal(isDirectionalSpacingValid(10, 8, 2, 6), false);
+    // Cipro 6h AFTER calcium (8 AM calcium, 2 PM cipro) -> PASSES
+    assert.equal(isDirectionalSpacingValid(14, 8, 2, 6), true);
+    // Cipro 2h BEFORE calcium (8 AM cipro, 10 AM calcium) -> PASSES
+    assert.equal(isDirectionalSpacingValid(8, 10, 2, 6), true);
+    // Cipro 1h BEFORE calcium (9 AM cipro, 10 AM calcium) -> FAILS
+    assert.equal(isDirectionalSpacingValid(9, 10, 2, 6), false);
+  });
+
+  test('validateSchedule flags ciprofloxacin 2h AFTER calcium as violation and passes 6h after or 2h before', () => {
+    const conflicts = detectAbsorptionConflicts(['ciprofloxacin', 'calcium-carbonate']);
+    assert.equal(conflicts.length, 1);
+
+    // 2h AFTER calcium -> FAILS
+    const failAfter2h = validateSchedule({
+      conflicts,
+      schedule: [
+        { hour: 8, drugId: 'calcium-carbonate', drugName: 'Calcium Carbonate', timeLabel: '8:00 AM' },
+        { hour: 10, drugId: 'ciprofloxacin', drugName: 'Ciprofloxacin', timeLabel: '10:00 AM' },
+      ],
+    });
+    assert.equal(failAfter2h.valid, false);
+    assert.ok(failAfter2h.errors.length >= 1);
+
+    // 6h AFTER calcium -> PASSES
+    const passAfter6h = validateSchedule({
+      conflicts,
+      schedule: [
+        { hour: 8, drugId: 'calcium-carbonate', drugName: 'Calcium Carbonate', timeLabel: '8:00 AM' },
+        { hour: 14, drugId: 'ciprofloxacin', drugName: 'Ciprofloxacin', timeLabel: '2:00 PM' },
+      ],
+    });
+    assert.equal(passAfter6h.valid, true);
+
+    // 2h BEFORE calcium -> PASSES
+    const passBefore2h = validateSchedule({
+      conflicts,
+      schedule: [
+        { hour: 8, drugId: 'ciprofloxacin', drugName: 'Ciprofloxacin', timeLabel: '8:00 AM' },
+        { hour: 10, drugId: 'calcium-carbonate', drugName: 'Calcium Carbonate', timeLabel: '10:00 AM' },
+      ],
+    });
+    assert.equal(passBefore2h.valid, true);
+  });
+
+  test('detectAbsorptionConflicts preserves directional asymmetry regardless of drug input order', () => {
+    const conflictsReversed = detectAbsorptionConflicts(['calcium-carbonate', 'ciprofloxacin']);
+    assert.equal(conflictsReversed.length, 1);
+
+    // Even when calcium is passed first, cipro 2h AFTER calcium MUST FAIL
+    const failReversed = validateSchedule({
+      conflicts: conflictsReversed,
+      schedule: [
+        { hour: 8, drugId: 'calcium-carbonate', drugName: 'Calcium Carbonate', timeLabel: '8:00 AM' },
+        { hour: 10, drugId: 'ciprofloxacin', drugName: 'Ciprofloxacin', timeLabel: '10:00 AM' },
+      ],
+    });
+    assert.equal(failReversed.valid, false);
+
+    // And cipro 2h BEFORE calcium MUST PASS
+    const passReversed = validateSchedule({
+      conflicts: conflictsReversed,
+      schedule: [
+        { hour: 8, drugId: 'ciprofloxacin', drugName: 'Ciprofloxacin', timeLabel: '8:00 AM' },
+        { hour: 10, drugId: 'calcium-carbonate', drugName: 'Calcium Carbonate', timeLabel: '10:00 AM' },
+      ],
+    });
+    assert.equal(passReversed.valid, true);
+  });
+
+  test('generateSchedule produces directionally valid ciprofloxacin + calcium schedule in either order', () => {
+    for (const pair of [
+      ['ciprofloxacin', 'calcium-carbonate'],
+      ['calcium-carbonate', 'ciprofloxacin'],
+    ]) {
+      const result = generateSchedule(pair);
+      assert.equal(result.success, true, `Failed for ${pair.join(', ')}`);
+      assert.equal(result.unresolvedConflicts.length, 0);
+      assert.equal(validateSchedule(result).valid, true);
+    }
+  });
+
+  test('custom tetracycline (doxycycline) + calcium enforces directional 2h before / 4h after spacing', () => {
+    clearCustomMedications();
+    const doxy = addCustomMedication({
+      name: 'Doxycycline',
+      drugClass: DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE,
+      typicalDose: '100 mg',
+      dosesPerDay: 2,
+      timingPreference: 'with-food',
+    });
+    const conflicts = detectAbsorptionConflicts([doxy.id, 'calcium-carbonate']);
+    assert.equal(conflicts.length, 1);
+
+    // Doxy 2h AFTER calcium -> FAILS (needs 4h after)
+    const failAfter2h = validateSchedule({
+      conflicts,
+      schedule: [
+        { hour: 8, drugId: 'calcium-carbonate', drugName: 'Calcium Carbonate', timeLabel: '8:00 AM' },
+        { hour: 10, drugId: doxy.id, drugName: 'Doxycycline', timeLabel: '10:00 AM' },
+      ],
+    });
+    assert.equal(failAfter2h.valid, false);
+
+    // Doxy 2h BEFORE calcium -> PASSES
+    const passBefore2h = validateSchedule({
+      conflicts,
+      schedule: [
+        { hour: 8, drugId: doxy.id, drugName: 'Doxycycline', timeLabel: '8:00 AM' },
+        { hour: 10, drugId: 'calcium-carbonate', drugName: 'Calcium Carbonate', timeLabel: '10:00 AM' },
+      ],
+    });
+    assert.equal(passBefore2h.valid, true);
+
+    const scheduleResult = generateSchedule([doxy.id, 'calcium-carbonate']);
+    assert.equal(scheduleResult.success, true);
+    assert.equal(validateSchedule(scheduleResult).valid, true);
+    clearCustomMedications();
   });
 });

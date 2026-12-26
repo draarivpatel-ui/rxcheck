@@ -1,6 +1,6 @@
 # RxCheck: Devpost Submission Pack
 
-GenHacks 2026, Health / Social Good Track
+GenHacks 2026, Healthcare & Environmental Track
 
 ## Project Name
 
@@ -24,7 +24,7 @@ https://github.com/draarivpatel-ui/rxcheck
 
 ## Track
 
-Health / Social Good
+Healthcare & Environmental
 
 ## Problem Statement
 
@@ -34,10 +34,10 @@ Medication errors are a leading cause of preventable harm, especially for senior
 
 RxCheck is a zero-backend, offline-first static web app that runs entirely in the browser. It provides:
 
-1. Instant interaction analysis across 54 common medications with Major, Moderate, and Minor severity ratings
+1. Instant interaction analysis across 54 common medications plus custom medication entry with class-based interaction checking, per-interaction source citations, and distinct Beneficial / No Interaction Concern badges
 2. CYP450 enzyme pathway visualization showing substrate, inhibitor, and inducer relationships across five enzyme pathways (CYP3A4, CYP2D6, CYP2C9, CYP2C19, CYP1A2)
-3. Automatic 24-hour schedule generation that resolves absorption conflicts (levothyroxine + calcium, fluoroquinolones + antacids, etc.)
-4. Cumulative risk scoring for QT prolongation, bleeding, and serotonergic load
+3. Automatic 24-hour schedule generation with directional chelation spacing (ciprofloxacin 2h before / 6h after cations, levothyroxine 4h spacing), meal-aware instruction re-validation, and explicit alerts when active major metabolic interactions cannot be resolved by timing
+4. Educational Heuristic Burden Index (not a validated clinical risk score) for QT prolongation, bleeding, and serotonergic load
 5. CSV, JSON, and printable caregiver sheet exports
 6. Four realistic patient presets and a seven-step guided demo for judges
 
@@ -63,22 +63,22 @@ The printable caregiver sheet generates a clean, large-print schedule with medic
 - Backend: None (static files only)
 - Storage: localStorage for theme preference only
 - Offline: Service worker with cache-first strategy
-- Testing: 281 deterministic unit tests using node:test
+- Testing: 304 deterministic unit tests using node:test
 - Dependencies: Zero runtime dependencies
 - Hosting: GitHub Pages with .nojekyll for zero-config deployment
 
 ## Testing
 
-- Total tests: 281
-- Passing: 281
+- Total tests: 304
+- Passing: 304
 - Failing: 0
 - Test command: `npm test`
 - Check command: `npm run check`
 
 Test coverage includes:
-- 60+ medication database validation tests including CYP450 role integrity, defaultTimes range validation, and drug class consistency
-- 90+ interaction engine tests covering known major interactions (warfarin + aspirin, SSRI + tramadol, statin + clarithromycin, oxycodone + lorazepam, etc.), CYP450 enzyme-mediated detection, and rule-to-database referential integrity
-- 40+ scheduling optimizer tests including conflict resolution and spacing verification
+- 65+ medication database and custom medication validation tests including CYP450 role integrity, directional absorption notes, defaultTimes range validation, and drug class consistency
+- 95+ interaction engine tests covering known major interactions (warfarin + aspirin, SSRI + tramadol, statin + clarithromycin, oxycodone + lorazepam, etc.), class-based custom medication rules, source citations, beneficial classification, CYP450 enzyme-mediated detection, and rule-to-database referential integrity
+- 55+ scheduling optimizer tests including directional chelation spacing, meal-aware instruction consistency, metabolic non-timing major interaction alerts, and spacing verification
 - 30+ export format tests (CSV, JSON, printable HTML)
 - 40+ preset and guided demo tests including automated verification that every preset's expected findings exactly match engine output
 
@@ -95,17 +95,17 @@ All clinical content was curated from publicly available sources:
 This project was developed with AI assistance. The AI assistant (Mistral Vibe) helped with:
 
 - Code generation for the interaction engine, scheduling optimizer, and UI
-- Writing the 281 unit tests
+- Writing the 304 unit tests
 - Creating documentation and this submission pack
 - Designing the CSS theme system
 
-All clinical content, interaction rules, and severity classifications were curated from publicly available drug interaction references by a solo developer and verified by an automated suite of 281 deterministic unit tests. The deterministic nature of the engine means all outputs are reproducible and auditable.
+All clinical content, interaction rules, and severity classifications were curated from publicly available drug interaction references by a solo developer and verified by an automated suite of 304 deterministic unit tests. The deterministic nature of the engine means all outputs are reproducible and auditable.
 
 ## What Makes RxCheck Judge-Worthy
 
 1. Real Social Good Impact: Medication errors harm millions. This tool puts safety information directly in the hands of patients and caregivers without privacy trade-offs.
 
-2. Technical Excellence: Zero dependencies, zero backend, fully offline, 281 passing tests. The engineering is clean and auditable.
+2. Technical Excellence: Zero dependencies, zero backend, fully offline, 304 passing tests. The engineering is clean and auditable.
 
 3. Clinical Depth: CYP450 pathway modeling with multi-role enzyme support, cumulative risk scoring, and absorption conflict resolution go beyond simple pairwise checkers.
 

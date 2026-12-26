@@ -19,7 +19,7 @@ export const SEVERITY_SCORE = {
 };
 
 // Known interaction rules - deterministic pair-based rules
-// Each rule: [drugA, drugB, severity, mechanism, action]
+// Each rule: { pair: [drugA, drugB], severity, mechanism, action, tags, references }
 const INTERACTION_RULES = [
   // === MAJOR Interactions ===
   {
@@ -28,6 +28,7 @@ const INTERACTION_RULES = [
     mechanism: 'Additive anticoagulant and antiplatelet effects significantly increase bleeding risk. Both drugs affect hemostasis through different pathways.',
     action: 'Ask your pharmacist or prescriber about bleeding risk. May need INR monitoring and gastroprotection.',
     tags: ['bleeding'],
+    references: ['FDA Label / DailyMed (Warfarin, Aspirin)'],
   },
   {
     pair: ['warfarin', 'ibuprofen'],
@@ -35,6 +36,7 @@ const INTERACTION_RULES = [
     mechanism: 'NSAIDs displace warfarin from protein binding sites and inhibit platelet function, dramatically increasing bleeding risk.',
     action: 'Ask your prescriber about alternative pain relief. If NSAID is necessary, monitor INR closely.',
     tags: ['bleeding'],
+    references: ['FDA Label / DailyMed (Warfarin, Ibuprofen)'],
   },
   {
     pair: ['warfarin', 'naproxen'],
@@ -42,6 +44,7 @@ const INTERACTION_RULES = [
     mechanism: 'NSAIDs increase bleeding risk through antiplatelet effects and possible INR elevation.',
     action: 'Ask your prescriber about alternative pain relief. Close INR monitoring required.',
     tags: ['bleeding'],
+    references: ['FDA Label / DailyMed (Warfarin, Naproxen)'],
   },
   {
     pair: ['warfarin', 'clarithromycin'],
@@ -49,6 +52,7 @@ const INTERACTION_RULES = [
     mechanism: 'Clarithromycin inhibits CYP3A4 and CYP2C9, reducing warfarin metabolism and increasing INR and bleeding risk.',
     action: 'Contact prescriber before starting clarithromycin. May need warfarin dose reduction and frequent INR checks.',
     tags: ['cyp', 'bleeding'],
+    references: ['FDA Label / DailyMed (Warfarin, Clarithromycin)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['warfarin', 'amiodarone'],
@@ -56,6 +60,7 @@ const INTERACTION_RULES = [
     mechanism: 'Amiodarone inhibits CYP2C9, decreasing warfarin metabolism. Effect can persist for weeks after amiodarone discontinuation.',
     action: 'Warfarin dose reduction of 30-50% often needed. Monitor INR closely during and after amiodarone therapy.',
     tags: ['cyp', 'bleeding'],
+    references: ['FDA Label / DailyMed (Warfarin, Amiodarone)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['apixaban', 'clarithromycin'],
@@ -63,6 +68,7 @@ const INTERACTION_RULES = [
     mechanism: 'Clarithromycin is a strong CYP3A4 inhibitor that increases apixaban levels, raising bleeding risk.',
     action: 'Ask prescriber about alternative antibiotic. If combined, may need apixaban dose reduction.',
     tags: ['cyp', 'bleeding'],
+    references: ['FDA Label / DailyMed (Apixaban, Clarithromycin)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['apixaban', 'amiodarone'],
@@ -70,6 +76,7 @@ const INTERACTION_RULES = [
     mechanism: 'Amiodarone inhibits CYP3A4 and P-glycoprotein, increasing apixaban exposure.',
     action: 'Monitor for signs of bleeding. Consider apixaban dose reduction.',
     tags: ['cyp', 'bleeding'],
+    references: ['FDA Label / DailyMed (Apixaban, Amiodarone)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['sertraline', 'tramadol'],
@@ -77,6 +84,7 @@ const INTERACTION_RULES = [
     mechanism: 'Both drugs increase serotonin levels. Combined use can cause serotonin syndrome (agitation, confusion, rapid heart rate, high fever, muscle rigidity). Tramadol also lowers seizure threshold.',
     action: 'Ask prescriber about alternative pain management. If combined, monitor for serotonin syndrome symptoms.',
     tags: ['serotonergic'],
+    references: ['FDA Label / DailyMed (Sertraline, Tramadol)'],
   },
   {
     pair: ['fluoxetine', 'tramadol'],
@@ -84,6 +92,7 @@ const INTERACTION_RULES = [
     mechanism: 'Fluoxetine inhibits CYP2D6, reducing tramadol activation while both increase serotonin. High serotonin syndrome and seizure risk.',
     action: 'Ask prescriber about alternative pain relief. Avoid combination if possible.',
     tags: ['serotonergic', 'cyp'],
+    references: ['FDA Label / DailyMed (Fluoxetine, Tramadol)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['escitalopram', 'tramadol'],
@@ -91,6 +100,7 @@ const INTERACTION_RULES = [
     mechanism: 'Additive serotonergic effects. Risk of serotonin syndrome. Both also prolong QT interval.',
     action: 'Ask prescriber about alternative analgesics. Monitor for serotonin syndrome if combined.',
     tags: ['serotonergic', 'qt'],
+    references: ['FDA Label / DailyMed (Escitalopram, Tramadol)'],
   },
   {
     pair: ['sertraline', 'dextromethorphan'],
@@ -98,6 +108,7 @@ const INTERACTION_RULES = [
     mechanism: 'Dextromethorphan is serotonergic. Combined with SSRI, risk of serotonin syndrome.',
     action: 'Ask pharmacist about non-serotonergic cough remedies like guaifenesin alone.',
     tags: ['serotonergic'],
+    references: ['FDA Label / DailyMed (Sertraline, Dextromethorphan)'],
   },
   {
     pair: ['fluoxetine', 'dextromethorphan'],
@@ -105,6 +116,7 @@ const INTERACTION_RULES = [
     mechanism: 'Fluoxetine inhibits CYP2D6 (which metabolizes dextromethorphan) and both are serotonergic. High serotonin syndrome risk.',
     action: 'Avoid combination. Ask pharmacist for alternative cough treatment.',
     tags: ['serotonergic', 'cyp'],
+    references: ['FDA Label / DailyMed (Fluoxetine, Dextromethorphan)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['venlafaxine', 'tramadol'],
@@ -112,6 +124,7 @@ const INTERACTION_RULES = [
     mechanism: 'Both are serotonergic. High risk of serotonin syndrome and seizures.',
     action: 'Ask prescriber about alternative pain management.',
     tags: ['serotonergic'],
+    references: ['FDA Label / DailyMed (Venlafaxine, Tramadol)'],
   },
   {
     pair: ['sertraline', 'sumatriptan'],
@@ -119,6 +132,7 @@ const INTERACTION_RULES = [
     mechanism: 'Both increase serotonin. Theoretical risk of serotonin syndrome, though clinically rare.',
     action: 'Monitor for serotonin syndrome symptoms. Inform prescriber of all medications.',
     tags: ['serotonergic'],
+    references: ['FDA Label / DailyMed (Sertraline, Sumatriptan)'],
   },
   {
     pair: ['atorvastatin', 'clarithromycin'],
@@ -126,6 +140,7 @@ const INTERACTION_RULES = [
     mechanism: 'Clarithromycin inhibits CYP3A4, dramatically increasing atorvastatin levels. Risk of rhabdomyolysis (severe muscle breakdown).',
     action: 'Ask prescriber to hold statin during clarithromycin course or switch antibiotic. Report muscle pain immediately.',
     tags: ['cyp', 'myopathy'],
+    references: ['FDA Label / DailyMed (Atorvastatin, Clarithromycin)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['simvastatin', 'clarithromycin'],
@@ -133,6 +148,7 @@ const INTERACTION_RULES = [
     mechanism: 'Clarithromycin potently inhibits CYP3A4, causing dangerous simvastatin accumulation. Contraindicated combination. Risk of rhabdomyolysis.',
     action: 'Do not combine. Ask prescriber for alternative antibiotic or hold simvastatin.',
     tags: ['cyp', 'myopathy'],
+    references: ['FDA Label / DailyMed (Simvastatin, Clarithromycin)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['simvastatin', 'amiodarone'],
@@ -140,20 +156,23 @@ const INTERACTION_RULES = [
     mechanism: 'Amiodarone inhibits CYP3A4, increasing simvastatin levels. Max simvastatin dose 20mg with amiodarone.',
     action: 'Ask prescriber about dose adjustment or alternative statin (pravastatin).',
     tags: ['cyp', 'myopathy'],
+    references: ['FDA Label / DailyMed (Simvastatin, Amiodarone)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['clopidogrel', 'omeprazole'],
     severity: SEVERITY.MAJOR,
     mechanism: 'Omeprazole inhibits CYP2C19, preventing clopidogrel activation. Reduces antiplatelet effect by up to 50%, increasing cardiovascular event risk.',
-    action: 'Ask prescriber about switching to pantoprazole or H2 blocker (famotidine).',
+    action: 'Ask prescriber about switching to pantoprazole or H2 blocker (famotidine). Timing separation cannot resolve this CYP2C19 metabolic interaction.',
     tags: ['cyp', 'cardiovascular'],
+    references: ['FDA Boxed Warning / DailyMed (Clopidogrel, Omeprazole)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['clopidogrel', 'esomeprazole'],
     severity: SEVERITY.MAJOR,
     mechanism: 'CYP2C19 inhibition reduces clopidogrel activation and efficacy.',
-    action: 'Ask prescriber about alternative PPI or H2 blocker.',
+    action: 'Ask prescriber about alternative PPI (pantoprazole) or H2 blocker. Timing separation cannot resolve this CYP2C19 metabolic interaction.',
     tags: ['cyp', 'cardiovascular'],
+    references: ['FDA Label / DailyMed (Clopidogrel, Esomeprazole)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['levothyroxine', 'calcium-carbonate'],
@@ -161,6 +180,7 @@ const INTERACTION_RULES = [
     mechanism: 'Calcium binds levothyroxine in the GI tract, forming insoluble complexes that reduce absorption by up to 40%.',
     action: 'Separate doses by at least 4 hours. Take levothyroxine on empty stomach first thing in morning.',
     tags: ['absorption'],
+    references: ['FDA Label / DailyMed (Levothyroxine)'],
   },
   {
     pair: ['levothyroxine', 'ferrous-sulfate'],
@@ -168,6 +188,7 @@ const INTERACTION_RULES = [
     mechanism: 'Iron binds levothyroxine, significantly reducing thyroid hormone absorption.',
     action: 'Separate doses by at least 4 hours. Monitor TSH levels.',
     tags: ['absorption'],
+    references: ['FDA Label / DailyMed (Levothyroxine)'],
   },
   {
     pair: ['levothyroxine', 'calcium-antacid'],
@@ -175,6 +196,7 @@ const INTERACTION_RULES = [
     mechanism: 'Calcium carbonate antacids bind levothyroxine, reducing absorption.',
     action: 'Separate by at least 4 hours.',
     tags: ['absorption'],
+    references: ['FDA Label / DailyMed (Levothyroxine)'],
   },
   {
     pair: ['levothyroxine', 'omeprazole'],
@@ -182,41 +204,47 @@ const INTERACTION_RULES = [
     mechanism: 'Reduced gastric acid from PPI decreases levothyroxine dissolution and absorption.',
     action: 'Separate by at least 4 hours. May need levothyroxine dose adjustment. Monitor TSH.',
     tags: ['absorption'],
+    references: ['FDA Label / DailyMed (Levothyroxine, Omeprazole)'],
   },
   {
     pair: ['ciprofloxacin', 'calcium-carbonate'],
     severity: SEVERITY.MODERATE,
     mechanism: 'Calcium chelates ciprofloxacin, forming insoluble complexes that reduce antibiotic absorption by up to 90%. Treatment failure risk.',
-    action: 'Take ciprofloxacin 2 hours before or 6 hours after calcium/antacids.',
+    action: 'Take ciprofloxacin at least 2 hours before or 6 hours after calcium or antacids.',
     tags: ['absorption', 'antibiotic'],
+    references: ['FDA Label / DailyMed (Ciprofloxacin)'],
   },
   {
     pair: ['ciprofloxacin', 'ferrous-sulfate'],
     severity: SEVERITY.MODERATE,
     mechanism: 'Iron chelates ciprofloxacin, dramatically reducing absorption.',
-    action: 'Separate by at least 2-6 hours. Consider alternative antibiotic if spacing not feasible.',
+    action: 'Take ciprofloxacin at least 2 hours before or 6 hours after iron. Consider alternative antibiotic if spacing not feasible.',
     tags: ['absorption', 'antibiotic'],
+    references: ['FDA Label / DailyMed (Ciprofloxacin)'],
   },
   {
     pair: ['ciprofloxacin', 'calcium-antacid'],
     severity: SEVERITY.MODERATE,
     mechanism: 'Antacids chelate ciprofloxacin, reducing absorption significantly.',
-    action: 'Take ciprofloxacin 2 hours before or 6 hours after antacids.',
+    action: 'Take ciprofloxacin at least 2 hours before or 6 hours after antacids.',
     tags: ['absorption', 'antibiotic'],
+    references: ['FDA Label / DailyMed (Ciprofloxacin)'],
   },
   {
     pair: ['levofloxacin', 'calcium-carbonate'],
     severity: SEVERITY.MODERATE,
     mechanism: 'Calcium reduces levofloxacin absorption through chelation.',
-    action: 'Separate by at least 2 hours.',
+    action: 'Separate by at least 2 hours before or after calcium.',
     tags: ['absorption', 'antibiotic'],
+    references: ['FDA Label / DailyMed (Levofloxacin)'],
   },
   {
     pair: ['levofloxacin', 'ferrous-sulfate'],
     severity: SEVERITY.MODERATE,
     mechanism: 'Iron reduces levofloxacin absorption.',
-    action: 'Separate by at least 2 hours.',
+    action: 'Separate by at least 2 hours before or after iron.',
     tags: ['absorption', 'antibiotic'],
+    references: ['FDA Label / DailyMed (Levofloxacin)'],
   },
 
   // === MODERATE Interactions ===
@@ -226,6 +254,7 @@ const INTERACTION_RULES = [
     mechanism: 'Both are NSAIDs/antiplatelets. Additive GI bleeding risk. Ibuprofen may also interfere with aspirin cardioprotection.',
     action: 'Ask pharmacist about timing (take ibuprofen 2 hours after aspirin) or alternative pain relief.',
     tags: ['bleeding', 'duplicate'],
+    references: ['FDA Label / DailyMed (Aspirin, Ibuprofen)'],
   },
   {
     pair: ['aspirin', 'naproxen'],
@@ -233,6 +262,7 @@ const INTERACTION_RULES = [
     mechanism: 'Additive GI bleeding and cardiovascular risk with dual NSAID/antiplatelet therapy.',
     action: 'Ask prescriber if both are necessary. Consider gastroprotection.',
     tags: ['bleeding', 'duplicate'],
+    references: ['FDA Label / DailyMed (Aspirin, Naproxen)'],
   },
   {
     pair: ['ibuprofen', 'naproxen'],
@@ -240,6 +270,7 @@ const INTERACTION_RULES = [
     mechanism: 'Duplicate NSAID therapy. Additive GI, renal, and cardiovascular toxicity without added benefit.',
     action: 'Use only one NSAID at a time. Ask pharmacist which is more appropriate.',
     tags: ['duplicate'],
+    references: ['FDA Label / DailyMed (Ibuprofen, Naproxen)'],
   },
   {
     pair: ['sertraline', 'ibuprofen'],
@@ -247,6 +278,7 @@ const INTERACTION_RULES = [
     mechanism: 'SSRIs impair platelet aggregation. Combined with NSAIDs, increased GI bleeding risk.',
     action: 'Ask prescriber about gastroprotection (PPI) if combined therapy is needed.',
     tags: ['bleeding'],
+    references: ['FDA Label / DailyMed (Sertraline, Ibuprofen)'],
   },
   {
     pair: ['sertraline', 'aspirin'],
@@ -254,6 +286,7 @@ const INTERACTION_RULES = [
     mechanism: 'SSRI + antiplatelet effects increase bleeding risk, particularly GI bleeding.',
     action: 'Monitor for signs of bleeding. Consider gastroprotection.',
     tags: ['bleeding'],
+    references: ['FDA Label / DailyMed (Sertraline, Aspirin)'],
   },
   {
     pair: ['escitalopram', 'amiodarone'],
@@ -261,6 +294,7 @@ const INTERACTION_RULES = [
     mechanism: 'Both prolong QT interval. Additive QT prolongation increases risk of torsades de pointes (dangerous arrhythmia).',
     action: 'Ask prescriber about cardiac monitoring (ECG). May need alternative antidepressant.',
     tags: ['qt'],
+    references: ['FDA Label / DailyMed (Escitalopram, Amiodarone)'],
   },
   {
     pair: ['escitalopram', 'quetiapine'],
@@ -268,6 +302,7 @@ const INTERACTION_RULES = [
     mechanism: 'Both prolong QT interval. Additive effect.',
     action: 'Monitor with ECG if combined. Keep escitalopram dose <=10mg.',
     tags: ['qt'],
+    references: ['FDA Label / DailyMed (Escitalopram, Quetiapine)'],
   },
   {
     pair: ['ondansetron', 'escitalopram'],
@@ -275,6 +310,7 @@ const INTERACTION_RULES = [
     mechanism: 'Both prolong QT interval and have serotonergic activity.',
     action: 'Monitor for QT prolongation and serotonin syndrome symptoms.',
     tags: ['qt', 'serotonergic'],
+    references: ['FDA Label / DailyMed (Ondansetron, Escitalopram)'],
   },
   {
     pair: ['ondansetron', 'amiodarone'],
@@ -282,6 +318,7 @@ const INTERACTION_RULES = [
     mechanism: 'Both significantly prolong QT interval. High risk of torsades de pointes.',
     action: 'Avoid combination if possible. Cardiac monitoring required if used together.',
     tags: ['qt'],
+    references: ['FDA Label / DailyMed (Ondansetron, Amiodarone)'],
   },
   {
     pair: ['clarithromycin', 'amiodarone'],
@@ -289,6 +326,7 @@ const INTERACTION_RULES = [
     mechanism: 'Both prolong QT. Clarithromycin also inhibits amiodarone metabolism via CYP3A4.',
     action: 'Avoid combination. Use alternative antibiotic. Cardiac monitoring if unavoidable.',
     tags: ['qt', 'cyp'],
+    references: ['FDA Label / DailyMed (Clarithromycin, Amiodarone)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['azithromycin', 'amiodarone'],
@@ -296,6 +334,7 @@ const INTERACTION_RULES = [
     mechanism: 'Both prolong QT interval.',
     action: 'Monitor ECG. Correct electrolyte abnormalities (K+, Mg2+).',
     tags: ['qt'],
+    references: ['FDA Label / DailyMed (Azithromycin, Amiodarone)'],
   },
   {
     pair: ['ciprofloxacin', 'amiodarone'],
@@ -303,6 +342,7 @@ const INTERACTION_RULES = [
     mechanism: 'Both prolong QT interval.',
     action: 'Monitor ECG during combined therapy.',
     tags: ['qt'],
+    references: ['FDA Label / DailyMed (Ciprofloxacin, Amiodarone)'],
   },
   {
     pair: ['fluoxetine', 'metoprolol'],
@@ -310,6 +350,7 @@ const INTERACTION_RULES = [
     mechanism: 'Fluoxetine inhibits CYP2D6, increasing metoprolol levels. Risk of bradycardia and hypotension.',
     action: 'Monitor heart rate and blood pressure. May need metoprolol dose reduction.',
     tags: ['cyp'],
+    references: ['FDA Label / DailyMed (Fluoxetine, Metoprolol)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['fluoxetine', 'oxycodone'],
@@ -317,6 +358,7 @@ const INTERACTION_RULES = [
     mechanism: 'Fluoxetine inhibits CYP2D6, altering oxycodone metabolism. May increase or decrease analgesic effect.',
     action: 'Monitor pain control and side effects. Dose adjustment may be needed.',
     tags: ['cyp'],
+    references: ['FDA Label / DailyMed (Fluoxetine, Oxycodone)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['st-johns-wort', 'sertraline'],
@@ -324,6 +366,7 @@ const INTERACTION_RULES = [
     mechanism: 'St. John\'s Wort is serotonergic and induces CYP3A4. Combined with SSRI, high serotonin syndrome risk. Also reduces SSRI levels.',
     action: 'Avoid combination. Ask prescriber about appropriate washout period.',
     tags: ['serotonergic', 'cyp'],
+    references: ['FDA Label / DailyMed (Sertraline)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['st-johns-wort', 'fluoxetine'],
@@ -331,6 +374,7 @@ const INTERACTION_RULES = [
     mechanism: 'Additive serotonergic effects. CYP induction reduces fluoxetine levels unpredictably.',
     action: 'Avoid combination. Risk of serotonin syndrome.',
     tags: ['serotonergic', 'cyp'],
+    references: ['FDA Label / DailyMed (Fluoxetine)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['st-johns-wort', 'warfarin'],
@@ -338,6 +382,7 @@ const INTERACTION_RULES = [
     mechanism: 'St. John\'s Wort induces CYP2C9, reducing warfarin levels and INR. Loss of anticoagulation effect.',
     action: 'Avoid combination. If used, monitor INR closely and adjust warfarin dose.',
     tags: ['cyp', 'bleeding'],
+    references: ['FDA Label / DailyMed (Warfarin)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['st-johns-wort', 'atorvastatin'],
@@ -345,6 +390,7 @@ const INTERACTION_RULES = [
     mechanism: 'CYP3A4 induction reduces atorvastatin levels, decreasing efficacy.',
     action: 'Monitor lipid levels. May need statin dose adjustment.',
     tags: ['cyp'],
+    references: ['FDA Label / DailyMed (Atorvastatin)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['prednisone', 'ibuprofen'],
@@ -352,6 +398,7 @@ const INTERACTION_RULES = [
     mechanism: 'Corticosteroids + NSAIDs have additive GI toxicity. Increased ulcer and GI bleeding risk.',
     action: 'Ask prescriber about gastroprotection (PPI). Take both with food.',
     tags: ['bleeding'],
+    references: ['FDA Label / DailyMed (Prednisone, Ibuprofen)'],
   },
   {
     pair: ['prednisone', 'aspirin'],
@@ -359,6 +406,7 @@ const INTERACTION_RULES = [
     mechanism: 'Additive GI bleeding risk with corticosteroid + antiplatelet.',
     action: 'Consider PPI gastroprotection. Monitor for GI symptoms.',
     tags: ['bleeding'],
+    references: ['FDA Label / DailyMed (Prednisone, Aspirin)'],
   },
   {
     pair: ['furosemide', 'ibuprofen'],
@@ -366,6 +414,7 @@ const INTERACTION_RULES = [
     mechanism: 'NSAIDs reduce diuretic effect and increase risk of renal impairment, especially in elderly.',
     action: 'Monitor renal function and blood pressure. Ensure adequate hydration.',
     tags: ['renal'],
+    references: ['FDA Label / DailyMed (Furosemide, Ibuprofen)'],
   },
   {
     pair: ['lisinopril', 'ibuprofen'],
@@ -373,6 +422,7 @@ const INTERACTION_RULES = [
     mechanism: 'NSAIDs reduce ACE inhibitor efficacy and increase risk of acute kidney injury. "Triple whammy" with diuretic.',
     action: 'Monitor blood pressure and renal function. Avoid chronic NSAID use with ACE inhibitors.',
     tags: ['renal', 'cardiovascular'],
+    references: ['FDA Label / DailyMed (Lisinopril, Ibuprofen)'],
   },
   {
     pair: ['lisinopril', 'furosemide'],
@@ -380,6 +430,7 @@ const INTERACTION_RULES = [
     mechanism: 'Additive blood pressure lowering. First-dose hypotension risk.',
     action: 'Monitor blood pressure, especially when starting therapy. Rise slowly from sitting.',
     tags: ['cardiovascular'],
+    references: ['FDA Label / DailyMed (Lisinopril, Furosemide)'],
   },
   {
     pair: ['metformin', 'furosemide'],
@@ -387,6 +438,7 @@ const INTERACTION_RULES = [
     mechanism: 'Diuretic-induced dehydration may increase metformin-associated lactic acidosis risk (rare).',
     action: 'Maintain adequate hydration. Monitor renal function.',
     tags: ['renal'],
+    references: ['FDA Label / DailyMed (Metformin, Furosemide)'],
   },
   {
     pair: ['gabapentin', 'calcium-antacid'],
@@ -394,6 +446,7 @@ const INTERACTION_RULES = [
     mechanism: 'Antacids reduce gabapentin absorption by up to 20%.',
     action: 'Separate by at least 2 hours.',
     tags: ['absorption'],
+    references: ['FDA Label / DailyMed (Gabapentin)'],
   },
   {
     pair: ['gabapentin', 'lorazepam'],
@@ -401,6 +454,7 @@ const INTERACTION_RULES = [
     mechanism: 'Additive CNS depression. Increased sedation, dizziness, and fall risk, especially in elderly.',
     action: 'Use caution when driving. Monitor for excessive sedation. Fall precautions.',
     tags: ['cns'],
+    references: ['FDA Label / DailyMed (Gabapentin, Lorazepam)'],
   },
   {
     pair: ['tramadol', 'lorazepam'],
@@ -408,6 +462,7 @@ const INTERACTION_RULES = [
     mechanism: 'Additive CNS and respiratory depression. Increased overdose risk.',
     action: 'Use lowest effective doses. Monitor respiratory status. Avoid alcohol.',
     tags: ['cns'],
+    references: ['FDA Boxed Warning / DailyMed (Tramadol, Lorazepam)'],
   },
   {
     pair: ['oxycodone', 'lorazepam'],
@@ -415,6 +470,7 @@ const INTERACTION_RULES = [
     mechanism: 'Opioid + benzodiazepine combination. FDA boxed warning. Profound sedation, respiratory depression, coma, and death.',
     action: 'Avoid combination if possible. If necessary, use lowest doses and monitor closely. Naloxone co-prescription considered.',
     tags: ['cns', 'respiratory'],
+    references: ['FDA Boxed Warning / DailyMed (Oxycodone, Lorazepam)'],
   },
   {
     pair: ['tramadol', 'ondansetron'],
@@ -422,6 +478,7 @@ const INTERACTION_RULES = [
     mechanism: 'Ondansetron may reduce tramadol analgesic efficacy (5-HT3 antagonism). Both have serotonergic activity.',
     action: 'Monitor pain control. May need alternative antiemetic.',
     tags: ['serotonergic'],
+    references: ['FDA Label / DailyMed (Tramadol, Ondansetron)'],
   },
   {
     pair: ['quetiapine', 'lorazepam'],
@@ -429,6 +486,7 @@ const INTERACTION_RULES = [
     mechanism: 'Additive sedation and CNS depression. Fall risk in elderly.',
     action: 'Monitor for excessive sedation. Fall precautions.',
     tags: ['cns'],
+    references: ['FDA Label / DailyMed (Quetiapine, Lorazepam)'],
   },
   {
     pair: ['diphenhydramine', 'lorazepam'],
@@ -436,6 +494,7 @@ const INTERACTION_RULES = [
     mechanism: 'Additive anticholinergic and sedative effects. Confusion, urinary retention, fall risk in elderly.',
     action: 'Avoid in elderly. Use lowest effective dose. Monitor for confusion.',
     tags: ['cns', 'anticholinergic'],
+    references: ['FDA Label / DailyMed (Lorazepam)', 'AGS Beers Criteria Reference'],
   },
   {
     pair: ['diphenhydramine', 'tramadol'],
@@ -443,6 +502,7 @@ const INTERACTION_RULES = [
     mechanism: 'Additive CNS depression and serotonergic effects.',
     action: 'Monitor for sedation and serotonin syndrome symptoms.',
     tags: ['cns', 'serotonergic'],
+    references: ['FDA Label / DailyMed (Tramadol, Diphenhydramine)'],
   },
 
   // === MINOR Interactions ===
@@ -452,6 +512,7 @@ const INTERACTION_RULES = [
     mechanism: 'Clarithromycin may increase loratadine levels via CYP3A4 inhibition. Clinical significance usually low.',
     action: 'Monitor for increased sedation or dry mouth.',
     tags: ['cyp'],
+    references: ['FDA Label / DailyMed (Loratadine, Clarithromycin)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['acetaminophen', 'warfarin'],
@@ -459,6 +520,7 @@ const INTERACTION_RULES = [
     mechanism: 'High-dose acetaminophen (>2g/day) may increase INR with chronic use. Occasional use is generally safe.',
     action: 'Limit acetaminophen to <2g/day if on warfarin. Monitor INR with chronic use.',
     tags: ['bleeding'],
+    references: ['FDA Label / DailyMed (Warfarin, Acetaminophen)'],
   },
   {
     pair: ['omeprazole', 'clarithromycin'],
@@ -466,6 +528,7 @@ const INTERACTION_RULES = [
     mechanism: 'Clarithromycin may increase omeprazole levels. Often intentionally co-prescribed for H. pylori.',
     action: 'No action typically needed. Monitor for increased PPI side effects.',
     tags: ['cyp'],
+    references: ['FDA Label / DailyMed (Omeprazole, Clarithromycin)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['amlodipine', 'clarithromycin'],
@@ -473,6 +536,7 @@ const INTERACTION_RULES = [
     mechanism: 'Clarithromycin inhibits CYP3A4, increasing amlodipine levels. Risk of hypotension.',
     action: 'Monitor blood pressure. May need amlodipine dose reduction.',
     tags: ['cyp', 'cardiovascular'],
+    references: ['FDA Label / DailyMed (Amlodipine, Clarithromycin)', 'Flockhart CYP450 Table'],
   },
   {
     pair: ['vitamin-d3', 'calcium-carbonate'],
@@ -480,6 +544,7 @@ const INTERACTION_RULES = [
     mechanism: 'Often co-prescribed. Vitamin D enhances calcium absorption - this is therapeutic, not an adverse interaction.',
     action: 'No action needed. This is a beneficial combination.',
     tags: ['beneficial'],
+    references: ['DailyMed (Cholecalciferol, Calcium Carbonate)'],
   },
   {
     pair: ['metformin', 'cimetidine'],
@@ -487,6 +552,7 @@ const INTERACTION_RULES = [
     mechanism: 'Cimetidine may reduce metformin clearance.',
     action: 'Monitor for metformin side effects.',
     tags: ['renal'],
+    references: ['FDA Label / DailyMed (Metformin, Cimetidine)'],
   },
   {
     pair: ['azithromycin', 'calcium-antacid'],
@@ -494,6 +560,179 @@ const INTERACTION_RULES = [
     mechanism: 'Antacids may reduce azithromycin peak levels but not overall absorption significantly.',
     action: 'Separate by 2 hours to be safe.',
     tags: ['absorption'],
+    references: ['FDA Label / DailyMed (Azithromycin)'],
+  },
+];
+
+// Class-level interaction rules evaluated when at least one drug is a custom user-entered medication
+const CLASS_INTERACTION_RULES = [
+  {
+    classes: [DRUG_CLASSES.ANTICOAGULANT, DRUG_CLASSES.NSAID],
+    severity: SEVERITY.MAJOR,
+    mechanism: 'Anticoagulants combined with NSAIDs significantly increase GI and systemic bleeding risk.',
+    action: 'Ask your prescriber about alternative pain relief and close bleeding/INR monitoring.',
+    tags: ['bleeding', 'class-rule'],
+    references: ['FDA Label / DailyMed (Anticoagulant + NSAID Class Warning)'],
+  },
+  {
+    classes: [DRUG_CLASSES.ANTICOAGULANT, DRUG_CLASSES.ANTIPLATELET],
+    severity: SEVERITY.MAJOR,
+    mechanism: 'Additive anticoagulant and antiplatelet effects increase bleeding risk.',
+    action: 'Confirm with your prescriber whether dual antithrombotic therapy is intended and monitor for bleeding.',
+    tags: ['bleeding', 'class-rule'],
+    references: ['FDA Label / DailyMed (Anticoagulant + Antiplatelet Class Warning)'],
+  },
+  {
+    classes: [DRUG_CLASSES.OPIOID, DRUG_CLASSES.BENZODIAZEPINE],
+    severity: SEVERITY.MAJOR,
+    mechanism: 'Opioids combined with benzodiazepines carry an FDA boxed warning for profound sedation, respiratory depression, coma, and death.',
+    action: 'Avoid combination if possible. Consult your prescriber immediately about safer options.',
+    tags: ['cns', 'respiratory', 'class-rule'],
+    references: ['FDA Boxed Warning / DailyMed (Opioid + Benzodiazepine Class Warning)'],
+  },
+  {
+    classes: [DRUG_CLASSES.SSRI, DRUG_CLASSES.NSAID],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'SSRIs impair platelet aggregation; combined with NSAIDs, upper GI bleeding risk increases.',
+    action: 'Ask your pharmacist or prescriber about gastroprotection or non-NSAID alternatives.',
+    tags: ['bleeding', 'class-rule'],
+    references: ['FDA Label / DailyMed (SSRI + NSAID Class Warning)'],
+  },
+  {
+    classes: [DRUG_CLASSES.SNRI, DRUG_CLASSES.NSAID],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'SNRIs impair platelet aggregation; combined with NSAIDs, GI bleeding risk increases.',
+    action: 'Ask your pharmacist or prescriber about gastroprotection or non-NSAID alternatives.',
+    tags: ['bleeding', 'class-rule'],
+    references: ['FDA Label / DailyMed (SNRI + NSAID Class Warning)'],
+  },
+  {
+    classes: [DRUG_CLASSES.SSRI, DRUG_CLASSES.TRIPTAN],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'Both drug classes have serotonergic activity and carry a potential serotonin syndrome risk.',
+    action: 'Monitor for serotonin syndrome symptoms and review the combination with your prescriber.',
+    tags: ['serotonergic', 'class-rule'],
+    references: ['FDA Label / DailyMed (SSRI + Triptan Class Warning)'],
+  },
+  {
+    classes: [DRUG_CLASSES.CORTICOSTEROID, DRUG_CLASSES.NSAID],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'Corticosteroids and NSAIDs have additive GI mucosal toxicity and ulcer/bleeding risk.',
+    action: 'Ask your prescriber about gastroprotection and take with food.',
+    tags: ['bleeding', 'class-rule'],
+    references: ['FDA Label / DailyMed (Corticosteroid + NSAID Class Warning)'],
+  },
+  {
+    classes: [DRUG_CLASSES.ACE_INHIBITOR, DRUG_CLASSES.NSAID],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'NSAIDs can blunt ACE inhibitor blood pressure control and increase acute kidney injury risk.',
+    action: 'Monitor blood pressure and kidney function; ask your prescriber about chronic NSAID use.',
+    tags: ['renal', 'cardiovascular', 'class-rule'],
+    references: ['FDA Label / DailyMed (ACE Inhibitor + NSAID Class Warning)'],
+  },
+  {
+    classes: [DRUG_CLASSES.DIURETIC, DRUG_CLASSES.NSAID],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'NSAIDs reduce diuretic effectiveness and increase the risk of kidney injury.',
+    action: 'Maintain hydration and monitor kidney function and blood pressure.',
+    tags: ['renal', 'class-rule'],
+    references: ['FDA Label / DailyMed (Diuretic + NSAID Class Warning)'],
+  },
+  {
+    classes: [DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE, DRUG_CLASSES.CALCIUM],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'Calcium chelates tetracycline antibiotics in the gut, significantly reducing antibiotic absorption.',
+    action: 'Take the tetracycline at least 2 hours before or 4 hours after calcium supplements.',
+    tags: ['absorption', 'antibiotic', 'class-rule'],
+    references: ['FDA Label / DailyMed (Tetracycline Class Chelation)'],
+  },
+  {
+    classes: [DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE, DRUG_CLASSES.IRON],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'Iron chelates tetracycline antibiotics in the gut, reducing antibiotic absorption.',
+    action: 'Take the tetracycline at least 2 hours before or 4 hours after iron supplements.',
+    tags: ['absorption', 'antibiotic', 'class-rule'],
+    references: ['FDA Label / DailyMed (Tetracycline Class Chelation)'],
+  },
+  {
+    classes: [DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE, DRUG_CLASSES.ANTACID],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'Divalent and trivalent cations in antacids chelate tetracyclines, reducing absorption.',
+    action: 'Take the tetracycline at least 2 hours before or 4 hours after antacids.',
+    tags: ['absorption', 'antibiotic', 'class-rule'],
+    references: ['FDA Label / DailyMed (Tetracycline Class Chelation)'],
+  },
+  {
+    classes: [DRUG_CLASSES.FLUOROQUINOLONE, DRUG_CLASSES.CALCIUM],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'Calcium chelates fluoroquinolone antibiotics, reducing absorption and risking treatment failure.',
+    action: 'Take the fluoroquinolone at least 2 hours before or 6 hours after calcium.',
+    tags: ['absorption', 'antibiotic', 'class-rule'],
+    references: ['FDA Label / DailyMed (Fluoroquinolone Class Chelation)'],
+  },
+  {
+    classes: [DRUG_CLASSES.FLUOROQUINOLONE, DRUG_CLASSES.IRON],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'Iron chelates fluoroquinolone antibiotics, markedly reducing absorption.',
+    action: 'Take the fluoroquinolone at least 2 hours before or 6 hours after iron.',
+    tags: ['absorption', 'antibiotic', 'class-rule'],
+    references: ['FDA Label / DailyMed (Fluoroquinolone Class Chelation)'],
+  },
+  {
+    classes: [DRUG_CLASSES.FLUOROQUINOLONE, DRUG_CLASSES.ANTACID],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'Antacids containing Ca, Mg, or Al chelate fluoroquinolone antibiotics, reducing absorption.',
+    action: 'Take the fluoroquinolone at least 2 hours before or 6 hours after antacids.',
+    tags: ['absorption', 'antibiotic', 'class-rule'],
+    references: ['FDA Label / DailyMed (Fluoroquinolone Class Chelation)'],
+  },
+  {
+    classes: [DRUG_CLASSES.LEVOTHYROXINE, DRUG_CLASSES.CALCIUM],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'Calcium binds thyroid hormone in the GI tract, reducing absorption.',
+    action: 'Separate thyroid hormone and calcium doses by at least 4 hours.',
+    tags: ['absorption', 'class-rule'],
+    references: ['FDA Label / DailyMed (Levothyroxine)'],
+  },
+  {
+    classes: [DRUG_CLASSES.LEVOTHYROXINE, DRUG_CLASSES.IRON],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'Iron binds thyroid hormone in the GI tract, reducing absorption.',
+    action: 'Separate thyroid hormone and iron doses by at least 4 hours.',
+    tags: ['absorption', 'class-rule'],
+    references: ['FDA Label / DailyMed (Levothyroxine)'],
+  },
+  {
+    classes: [DRUG_CLASSES.LEVOTHYROXINE, DRUG_CLASSES.ANTACID],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'Antacids bind thyroid hormone or alter gastric pH, reducing absorption.',
+    action: 'Separate thyroid hormone and antacid doses by at least 4 hours.',
+    tags: ['absorption', 'class-rule'],
+    references: ['FDA Label / DailyMed (Levothyroxine)'],
+  },
+  {
+    classes: [DRUG_CLASSES.LEVOTHYROXINE, DRUG_CLASSES.PPI],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'Reduced gastric acid from proton pump inhibitors can decrease thyroid hormone absorption.',
+    action: 'Separate doses by at least 4 hours and monitor TSH.',
+    tags: ['absorption', 'class-rule'],
+    references: ['FDA Label / DailyMed (Levothyroxine, PPI Class)'],
+  },
+  {
+    classes: [DRUG_CLASSES.MACROLIDE, DRUG_CLASSES.STATIN],
+    severity: SEVERITY.MODERATE,
+    mechanism: 'Several macrolide antibiotics inhibit CYP3A4 metabolism of statins, increasing myopathy risk.',
+    action: 'Confirm specific macrolide and statin pairing with your pharmacist before combining.',
+    tags: ['cyp', 'myopathy', 'class-rule'],
+    references: ['FDA Label / DailyMed (Macrolide + Statin Class Warning)', 'Flockhart CYP450 Table'],
+  },
+  {
+    classes: [DRUG_CLASSES.MACROLIDE, DRUG_CLASSES.ANTIARRHYTHMIC],
+    severity: SEVERITY.MAJOR,
+    mechanism: 'Additive QT interval prolongation increases the risk of dangerous arrhythmias.',
+    action: 'Ask your prescriber about cardiac monitoring or an alternative antibiotic.',
+    tags: ['qt', 'class-rule'],
+    references: ['FDA Label / DailyMed (Macrolide + Antiarrhythmic Class Warning)'],
   },
 ];
 
@@ -511,12 +750,29 @@ for (const rule of INTERACTION_RULES) {
   INTERACTION_MAP.set(key, rule);
 }
 
+const CLASS_INTERACTION_MAP = new Map();
+for (const rule of CLASS_INTERACTION_RULES) {
+  const key = pairKey(rule.classes[0], rule.classes[1]);
+  CLASS_INTERACTION_MAP.set(key, rule);
+}
+
 /**
  * Get the interaction rule between two drug IDs, or null if none exists.
  */
 export function getInteractionRule(drugAId, drugBId) {
   if (drugAId === drugBId) return null;
   return INTERACTION_MAP.get(pairKey(drugAId, drugBId)) || null;
+}
+
+/**
+ * Get a class-based interaction rule between two medication objects.
+ * Used when at least one medication is a custom user-entered medication.
+ */
+export function getClassInteractionRule(drugA, drugB) {
+  if (!drugA || !drugB || drugA.id === drugB.id) return null;
+  if (!drugA.isCustom && !drugB.isCustom) return null;
+  if (!drugA.drugClass || !drugB.drugClass || drugA.drugClass === drugB.drugClass) return null;
+  return CLASS_INTERACTION_MAP.get(pairKey(drugA.drugClass, drugB.drugClass)) || null;
 }
 
 /**
@@ -531,8 +787,8 @@ export function detectDuplicateTherapy(drugIds) {
       const a = drugs[i];
       const b = drugs[j];
 
-      // Check if same drug class
-      if (a.drugClass === b.drugClass) {
+      // Check if same drug class (skip generic 'Other / Custom')
+      if (a.drugClass === b.drugClass && a.drugClass !== 'Other / Custom') {
         duplicates.push({
           type: 'same_class',
           drugA: a.id,
@@ -543,6 +799,7 @@ export function detectDuplicateTherapy(drugIds) {
           severity: SEVERITY.MODERATE,
           mechanism: `Both ${a.name} and ${b.name} belong to the ${a.drugClass} class. Duplicate therapy increases side effect risk without added benefit.`,
           action: 'Ask your pharmacist or prescriber if both medications are necessary.',
+          references: ['FDA Label / DailyMed (Therapeutic Duplication)'],
         });
       }
 
@@ -565,6 +822,7 @@ export function detectDuplicateTherapy(drugIds) {
             severity: SEVERITY.MINOR,
             mechanism: `${a.name} (${a.drugClass}) and ${b.name} (${b.drugClass}) may represent overlapping therapy.`,
             action: 'Ask your pharmacist to review for duplicate therapy.',
+            references: ['FDA Label / DailyMed (Overlapping Therapy)'],
           });
         }
       }
@@ -604,6 +862,7 @@ export function calculateCumulativeRisk(drugIds) {
   }
 
   return {
+    heuristicLabel: 'Educational Heuristic Burden Index (not a validated clinical risk score)',
     qt: {
       score: qtScore,
       level: qtScore >= 5 ? 'high' : qtScore >= 3 ? 'moderate' : qtScore >= 1 ? 'low' : 'none',
@@ -660,6 +919,7 @@ export function analyzeCYPInteractions(drugIds) {
               severity: SEVERITY.MODERATE,
               mechanism: `${inhibitor.name} inhibits ${enzyme}, which metabolizes ${substrate.name}. This may increase ${substrate.name} levels and side effects.`,
               action: `Ask your pharmacist about ${substrate.name} dose adjustment or monitoring.`,
+              references: ['Flockhart CYP450 Table', 'FDA Drug Interactions Guidance'],
             });
           }
         }
@@ -677,6 +937,7 @@ export function analyzeCYPInteractions(drugIds) {
               severity: SEVERITY.MODERATE,
               mechanism: `${inhibitor.name} induces ${enzyme}, which metabolizes ${substrate.name}. This may decrease ${substrate.name} levels and effectiveness.`,
               action: `Ask your prescriber about ${substrate.name} dose adjustment.`,
+              references: ['Flockhart CYP450 Table', 'FDA Drug Interactions Guidance'],
             });
           }
         }
@@ -707,6 +968,7 @@ export function analyzeInteractions(drugIds) {
         major: 0,
         moderate: 0,
         minor: 0,
+        beneficial: 0,
         total: 0,
         overallRisk: 'none',
       },
@@ -716,17 +978,17 @@ export function analyzeInteractions(drugIds) {
   const interactions = [];
   const seenPairs = new Set();
 
-  // Pairwise rule-based interactions
+  // Pairwise rule-based interactions (and class-level rules for custom medications)
   for (let i = 0; i < uniqueIds.length; i++) {
     for (let j = i + 1; j < uniqueIds.length; j++) {
       const key = pairKey(uniqueIds[i], uniqueIds[j]);
       if (seenPairs.has(key)) continue;
       seenPairs.add(key);
 
+      const drugA = getMedication(uniqueIds[i]);
+      const drugB = getMedication(uniqueIds[j]);
       const rule = getInteractionRule(uniqueIds[i], uniqueIds[j]);
       if (rule) {
-        const drugA = getMedication(uniqueIds[i]);
-        const drugB = getMedication(uniqueIds[j]);
         interactions.push({
           drugA: drugA.id,
           drugB: drugB.id,
@@ -736,8 +998,25 @@ export function analyzeInteractions(drugIds) {
           mechanism: rule.mechanism,
           action: rule.action,
           tags: rule.tags,
+          references: rule.references || ['FDA Label / DailyMed'],
           source: 'rule',
         });
+      } else {
+        const classRule = getClassInteractionRule(drugA, drugB);
+        if (classRule) {
+          interactions.push({
+            drugA: drugA.id,
+            drugB: drugB.id,
+            drugAName: drugA.name,
+            drugBName: drugB.name,
+            severity: classRule.severity,
+            mechanism: classRule.mechanism,
+            action: classRule.action,
+            tags: classRule.tags,
+            references: classRule.references || ['FDA Label / DailyMed'],
+            source: 'class-rule',
+          });
+        }
       }
     }
   }
@@ -751,13 +1030,19 @@ export function analyzeInteractions(drugIds) {
   // Cumulative risk
   const cumulativeRisk = calculateCumulativeRisk(uniqueIds);
 
-  // Summary counts
+  // Summary counts (beneficial/None combinations are tracked separately from adverse total)
   const allInteractions = [...interactions, ...duplicates, ...cypInteractions];
+  const major = allInteractions.filter((i) => i.severity === SEVERITY.MAJOR).length;
+  const moderate = allInteractions.filter((i) => i.severity === SEVERITY.MODERATE).length;
+  const minor = allInteractions.filter((i) => i.severity === SEVERITY.MINOR).length;
+  const beneficial = allInteractions.filter((i) => i.severity === SEVERITY.NONE).length;
+
   const summary = {
-    major: allInteractions.filter((i) => i.severity === SEVERITY.MAJOR).length,
-    moderate: allInteractions.filter((i) => i.severity === SEVERITY.MODERATE).length,
-    minor: allInteractions.filter((i) => i.severity === SEVERITY.MINOR).length,
-    total: allInteractions.length,
+    major,
+    moderate,
+    minor,
+    beneficial,
+    total: major + moderate + minor,
     overallRisk: 'none',
   };
 
@@ -781,12 +1066,15 @@ export function analyzeInteractions(drugIds) {
  */
 export function getDrugInteractions(drugId, otherDrugIds) {
   const results = [];
+  const drug = getMedication(drugId);
+  if (!drug) return results;
+
   for (const otherId of otherDrugIds) {
     if (otherId === drugId) continue;
-    const rule = getInteractionRule(drugId, otherId);
+    const other = getMedication(otherId);
+    if (!other) continue;
+    const rule = getInteractionRule(drugId, otherId) || getClassInteractionRule(drug, other);
     if (rule) {
-      const drug = getMedication(drugId);
-      const other = getMedication(otherId);
       results.push({
         drugA: drug.id,
         drugB: other.id,
@@ -796,10 +1084,11 @@ export function getDrugInteractions(drugId, otherDrugIds) {
         mechanism: rule.mechanism,
         action: rule.action,
         tags: rule.tags,
+        references: rule.references || ['FDA Label / DailyMed'],
       });
     }
   }
   return results;
 }
 
-export { INTERACTION_RULES };
+export { INTERACTION_RULES, CLASS_INTERACTION_RULES };

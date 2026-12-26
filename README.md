@@ -13,26 +13,25 @@ RxCheck is a zero-backend, offline-first static web app that analyzes medication
 ## Features
 
 ### Medication Database
-- 54 common OTC and prescription medications
+- 54 common OTC and prescription medications plus custom medication entry with drug-class selection
 - CYP450 substrate/inhibitor/inducer roles for CYP3A4, CYP2D6, CYP2C9, CYP2C19, CYP1A2
 - Supports multiple roles per enzyme (e.g., fluoxetine is both a CYP2D6 substrate and inhibitor)
-- QT prolongation risk scoring (0 to 3)
-- Bleeding risk scoring (0 to 3)
-- Serotonergic load scoring (0 to 3)
-- Absorption interaction notes with required spacing
+- Educational Heuristic Burden Index weights (0 to 3) for QT prolongation, bleeding, and serotonergic load
+- Directional absorption interaction notes with asymmetric spacing (e.g., ciprofloxacin 2h before or 6h after divalent cations)
 
 ### Interaction Analyzer
-- Pairwise and multi-drug interaction detection
-- Major, Moderate, and Minor severity classifications
-- Mechanism explanations for each interaction
-- Actionable "Ask your pharmacist" prompts
+- Pairwise, class-based (for custom medications), and multi-drug interaction detection
+- Major, Moderate, Minor, and Beneficial / No Interaction Concern classifications
+- Mechanism explanations, concise clinical source citations (FDA Label / DailyMed, Flockhart CYP450 Table), and actionable "Ask your pharmacist" prompts
 - Duplicate therapy detection
-- Cumulative risk scoring across QT, bleeding, and serotonergic dimensions
+- Cumulative Educational Heuristic Burden Index (not a validated clinical risk score) across QT, bleeding, and serotonergic dimensions
 - CYP450 enzyme-mediated interaction detection (inhibition and induction)
 
 ### 24-Hour Dosing & Spacing Optimizer
-- Detects absorption conflicts (levothyroxine + calcium/iron, fluoroquinolones + antacids, etc.)
-- Auto-generates conflict-free 24-hour pill schedule timelines
+- Detects timing-resolvable absorption conflicts including directional chelation spacing (ciprofloxacin 2h before / 6h after cations, levothyroxine 4h spacing, tetracyclines 2h before / 4h after cations)
+- Never treats metabolic CYP450 major interactions (such as omeprazole + clopidogrel) as resolved by spacing; surfaces an active clinical alert banner in the schedule and printable sheet
+- Re-validates timing instructions against actual meal slots after conflict shifts (e.g., pre-dinner PPI dosing and lunch/dinner meal alignment)
+- Auto-generates conflict-free 24-hour pill schedule timelines with deterministic per-drug color coding
 - SVG timeline visualization with meal markers
 - CSV export for spreadsheets
 - JSON export for developers
@@ -66,9 +65,9 @@ Seven-step interactive walkthrough that loads presets, highlights interactions, 
 
 ## Testing
 
-- 281 deterministic unit tests
+- 304 deterministic unit tests
 - Test runner: `node --test tests/`
-- Coverage: medication database, interaction engine, scheduling optimizer, export functions, patient presets, guided demo, CYP450 pathway analysis
+- Coverage: medication database, custom medication entry and class-based rules, interaction engine, source citations, directional scheduling optimizer, instruction-time validation, non-timing metabolic alerts, export functions, patient presets, guided demo, CYP450 pathway analysis
 - Regression tests assert every preset's expected findings exactly match engine output
 - Regression tests assert every interaction rule references only existing medication IDs
 - Regression tests assert all defaultTimes hours are in valid 0-23 range
@@ -92,6 +91,7 @@ Checks validate: JavaScript syntax, zero external runtime URLs, .nojekyll presen
 ```
 rxcheck/
   index.html              Main application shell
+  LICENSE                 MIT License
   manifest.json           PWA manifest
   sw.js                   Service worker for offline support
   .nojekyll               GitHub Pages zero-config file
@@ -129,7 +129,7 @@ RxCheck is an educational tool only. It is not medical advice, diagnosis, or tre
 
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance as part of GenHacks 2026. The AI assistant helped with code generation, test writing, and documentation. All clinical content was curated from publicly available drug interaction references. The deterministic engine, database, and all decision logic were designed by a solo developer and verified by an automated test suite of 281 deterministic unit tests.
+This project was developed with AI assistance as part of GenHacks 2026. The AI assistant helped with code generation, test writing, and documentation. All clinical content was curated from publicly available drug interaction references. The deterministic engine, database, and all decision logic were designed by a solo developer and verified by an automated test suite of 304 deterministic unit tests.
 
 ## License
 
@@ -137,4 +137,4 @@ MIT
 
 ## Contest
 
-GenHacks 2026, Health / Social Good Track
+GenHacks 2026, Healthcare & Environmental Track

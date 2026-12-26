@@ -96,11 +96,11 @@ body {
   transition: background 0.2s ease, color 0.2s ease;
 }
 
-/* Disclaimer Banner */
+/* Disclaimer Banner (Always Visible) */
 .disclaimer-banner {
   background: var(--color-warning-bg);
   border-bottom: 1px solid var(--color-warning);
-  padding: 10px 20px;
+  padding: 8px 20px;
   font-size: 13px;
   color: var(--color-text-secondary);
 }
@@ -110,26 +110,13 @@ body {
   margin: 0 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
 }
 
 .disclaimer-content strong {
   color: var(--color-warning);
-}
-
-.disclaimer-close {
-  background: none;
-  border: none;
-  font-size: 20px;
-  cursor: pointer;
-  color: var(--color-text-muted);
-  padding: 0 4px;
-  line-height: 1;
-}
-
-.disclaimer-close:hover {
-  color: var(--color-text);
 }
 
 /* Header */
@@ -162,12 +149,6 @@ body {
   color: var(--color-primary);
   letter-spacing: -0.02em;
   line-height: 1.2;
-}
-
-.tagline {
-  font-size: 12px;
-  color: var(--color-text-muted);
-  font-weight: 500;
 }
 
 .header-right {
@@ -449,6 +430,78 @@ body {
   font-weight: 300;
 }
 
+/* Custom Medication Entry */
+.custom-med-wrap {
+  margin-bottom: 12px;
+}
+
+.custom-med-form {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.custom-med-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.custom-med-field label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.custom-med-field input,
+.custom-med-field select {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-family: var(--font-sans);
+  background: var(--color-surface);
+  color: var(--color-text);
+  outline: none;
+}
+
+.custom-med-field input:focus,
+.custom-med-field select:focus {
+  border-color: var(--color-border-focus);
+}
+
+.custom-med-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.custom-med-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.custom-med-actions .btn {
+  flex: 1;
+}
+
+.med-chip-custom-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  vertical-align: middle;
+}
+
 /* Selected Medications */
 .selected-meds {
   display: flex;
@@ -682,6 +735,12 @@ body {
   border-left-color: var(--color-minor);
 }
 
+.interaction-card.severity-none,
+.interaction-card.severity-beneficial {
+  border-left-color: var(--color-success);
+  background: var(--color-success-bg);
+}
+
 .interaction-header {
   display: flex;
   align-items: center;
@@ -732,6 +791,12 @@ body {
   border: 1px solid var(--color-minor);
 }
 
+.severity-badge.none {
+  background: var(--color-surface);
+  color: var(--color-success);
+  border: 1px solid var(--color-success);
+}
+
 .interaction-mechanism {
   font-size: 14px;
   color: var(--color-text-secondary);
@@ -758,6 +823,26 @@ body {
 
 .interaction-action strong {
   color: var(--color-info);
+}
+
+.interaction-action-beneficial {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.interaction-action-beneficial svg,
+.interaction-action-beneficial strong {
+  color: var(--color-success);
+}
+
+.interaction-refs {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.interaction-refs strong {
+  color: var(--color-text-secondary);
 }
 
 .interaction-tags {
@@ -947,6 +1032,35 @@ body {
   margin-left: 14px;
 }
 
+.schedule-major-alert {
+  background: var(--color-danger-bg);
+  border: 1px solid var(--color-danger);
+  border-left: 4px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+
+.schedule-major-alert h4 {
+  color: var(--color-danger);
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.schedule-major-alert p {
+  color: var(--color-text);
+  font-weight: 600;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.schedule-major-alert ul {
+  margin-left: 18px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
 .schedule-conflict-warning {
   background: var(--color-warning-bg);
   border: 1px solid var(--color-warning);
@@ -969,6 +1083,20 @@ body {
 }
 
 /* Risk Summary */
+.heuristic-notice {
+  background: var(--color-info-bg);
+  border: 1px solid var(--color-info);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.heuristic-notice strong {
+  color: var(--color-info);
+}
+
 .risk-gauges {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1248,10 +1376,6 @@ body {
 
   .logo-text h1 {
     font-size: 18px;
-  }
-
-  .tagline {
-    display: none;
   }
 
   .panel {

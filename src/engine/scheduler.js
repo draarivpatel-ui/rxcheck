@@ -3,7 +3,12 @@
 // Generates conflict-free medication schedules based on absorption interactions.
 
 import { getMedication } from '../data/medications.js';
-import { getInteractionRule, SEVERITY } from './interactions.js';
+import {
+  getInteractionRule,
+  getClassInteractionRule,
+  analyzeInteractions,
+  SEVERITY,
+} from './interactions.js';
 
 export const TIME_SLOTS = {
   EARLY_MORNING: 6,   // 6:00 AM
@@ -14,6 +19,9 @@ export const TIME_SLOTS = {
   NIGHT: 20,          // 8:00 PM
   BEDTIME: 22,        // 10:00 PM
 };
+
+export const NON_TIMING_WARNING_TEXT =
+  'Timing separation cannot resolve metabolic interactions; consult a pharmacist or prescriber.';
 
 /**
  * Convert hour (0-23) to display string
@@ -34,11 +42,71 @@ export function formatHour24(hour) {
 }
 
 /**
+ * Compute circular 24-hour intervals between drugA (hourA) and drugB (hourB).
+ * aBeforeB: hours elapsed when drugA is taken before drugB.
+ * aAfterB: hours elapsed when drugA is taken after drugB.
+ */
+export function getDirectionalIntervals(hourA, hourB) {
+  const hA = ((hourA % 24) + 24) % 24;
+  const hB = ((hourB % 24) + 24) % 24;
+  return {
+    aBeforeB: (hB - hA + 24) % 24,
+    aAfterB: (hA - hB + 24) % 24,
+  };
+}
+
+/**
+ * Check whether hourA and hourB satisfy directional spacing constraints.
+ * drugA must be >= minHoursBefore BEFORE drugB AND >= minHoursAfter AFTER drugB.
+ */
+export function isDirectionalSpacingValid(hourA, hourB, minHoursBefore, minHoursAfter) {
+  const { aBeforeB, aAfterB } = getDirectionalIntervals(hourA, hourB);
+  return aBeforeB >= minHoursBefore && aAfterB >= minHoursAfter;
+}
+
+/**
+ * Upsert a directional absorption conflict into the conflicts list.
+ * Preserves directionality regardless of which drug's absorptionNote was inspected first.
+ */
+function upsertAbsorptionConflict(conflicts, drugA, drugB, mechanism, minHoursBefore, minHoursAfter, direction) {
+  const existing = conflicts.find(
+    (c) =>
+      (c.drugA === drugA.id && c.drugB === drugB.id) ||
+      (c.drugA === drugB.id && c.drugB === drugA.id)
+  );
+
+  if (!existing) {
+    conflicts.push({
+      drugA: drugA.id,
+      drugB: drugB.id,
+      drugAName: drugA.name,
+      drugBName: drugB.name,
+      mechanism,
+      minHoursBefore,
+      minHoursAfter,
+      minSpacing: Math.max(minHoursBefore, minHoursAfter),
+      direction,
+    });
+    return;
+  }
+
+  if (existing.drugA === drugA.id) {
+    existing.minHoursBefore = Math.max(existing.minHoursBefore, minHoursBefore);
+    existing.minHoursAfter = Math.max(existing.minHoursAfter, minHoursAfter);
+  } else {
+    // Reversed orientation: drugA before drugB == existing.drugA after existing.drugB
+    existing.minHoursBefore = Math.max(existing.minHoursBefore, minHoursAfter);
+    existing.minHoursAfter = Math.max(existing.minHoursAfter, minHoursBefore);
+  }
+  existing.minSpacing = Math.max(existing.minHoursBefore, existing.minHoursAfter);
+}
+
+/**
  * Detect absorption conflicts between medications.
- * Returns array of conflicts with required spacing.
+ * Returns array of conflicts with directional spacing (minHoursBefore, minHoursAfter) and minSpacing.
  */
 export function detectAbsorptionConflicts(drugIds) {
-  const drugs = drugIds.map((id) => getMedication(id)).filter(Boolean);
+  const drugs = [...new Set(drugIds)].map((id) => getMedication(id)).filter(Boolean);
   const conflicts = [];
 
   for (let i = 0; i < drugs.length; i++) {
@@ -47,85 +115,78 @@ export function detectAbsorptionConflicts(drugIds) {
       const drugB = drugs[j];
 
       // Check drugA's absorption notes against drugB
-      for (const note of drugA.absorptionNotes) {
-        const interacts = note.interactsWith.some((target) => {
-          if (target === drugB.id) return true;
-          if (target === drugB.drugClass) return true;
-          return false;
-        });
+      for (const note of drugA.absorptionNotes || []) {
+        const interacts = note.interactsWith.some(
+          (target) => target === drugB.id || target === drugB.drugClass
+        );
 
         if (interacts) {
-          conflicts.push({
-            drugA: drugA.id,
-            drugB: drugB.id,
-            drugAName: drugA.name,
-            drugBName: drugB.name,
-            mechanism: note.mechanism,
-            minSpacing: note.spacing,
-            direction: 'A_affects_B',
-          });
+          const minBefore = note.minHoursBefore ?? note.spacing;
+          const minAfter = note.minHoursAfter ?? note.spacing;
+          upsertAbsorptionConflict(
+            conflicts,
+            drugA,
+            drugB,
+            note.mechanism,
+            minBefore,
+            minAfter,
+            'A_affects_B'
+          );
         }
       }
 
       // Check drugB's absorption notes against drugA
-      for (const note of drugB.absorptionNotes) {
-        const interacts = note.interactsWith.some((target) => {
-          if (target === drugA.id) return true;
-          if (target === drugA.drugClass) return true;
-          return false;
-        });
+      for (const note of drugB.absorptionNotes || []) {
+        const interacts = note.interactsWith.some(
+          (target) => target === drugA.id || target === drugA.drugClass
+        );
 
         if (interacts) {
-          // Avoid duplicate entries
-          const existing = conflicts.find(
-            (c) =>
-              ((c.drugA === drugA.id && c.drugB === drugB.id) ||
-               (c.drugA === drugB.id && c.drugB === drugA.id))
+          const minBefore = note.minHoursBefore ?? note.spacing;
+          const minAfter = note.minHoursAfter ?? note.spacing;
+          upsertAbsorptionConflict(
+            conflicts,
+            drugB,
+            drugA,
+            note.mechanism,
+            minBefore,
+            minAfter,
+            'B_affects_A'
           );
-          if (!existing) {
-            conflicts.push({
-              drugA: drugB.id,
-              drugB: drugA.id,
-              drugAName: drugB.name,
-              drugBName: drugA.name,
-              mechanism: note.mechanism,
-              minSpacing: note.spacing,
-              direction: 'B_affects_A',
-            });
-          } else {
-            // Update spacing if this one requires more
-            if (note.spacing > existing.minSpacing) {
-              existing.minSpacing = note.spacing;
-            }
-          }
         }
       }
 
-      // Also check rule-based absorption interactions
-      const rule = getInteractionRule(drugA.id, drugB.id);
-      if (rule && rule.tags.includes('absorption')) {
+      // Also check rule-based absorption interactions (never metabolic/CYP rules)
+      const rule = getInteractionRule(drugA.id, drugB.id) || getClassInteractionRule(drugA, drugB);
+      if (rule && rule.tags && rule.tags.includes('absorption')) {
         const existing = conflicts.find(
           (c) =>
             (c.drugA === drugA.id && c.drugB === drugB.id) ||
             (c.drugA === drugB.id && c.drugB === drugA.id)
         );
         if (!existing) {
-          // Extract spacing from action text or default to 2 hours
-          let spacing = 2;
-          const spacingMatch = rule.action.match(/(\d+)\s*hours?/i);
-          if (spacingMatch) spacing = parseInt(spacingMatch[1], 10);
-          if (rule.action.includes('4 hours')) spacing = 4;
-          if (rule.action.includes('6 hours')) spacing = 6;
+          let minBefore = 2;
+          let minAfter = 2;
+          const dirMatch = rule.action.match(/(\d+)\s*hours?\s*before\s*or\s*(\d+)\s*hours?\s*after/i);
+          if (dirMatch) {
+            minBefore = parseInt(dirMatch[1], 10);
+            minAfter = parseInt(dirMatch[2], 10);
+          } else {
+            const spacingMatch = rule.action.match(/(\d+)\s*hours?/i);
+            const spacing = spacingMatch ? parseInt(spacingMatch[1], 10) : 2;
+            minBefore = spacing;
+            minAfter = spacing;
+          }
 
-          conflicts.push({
-            drugA: drugA.id,
-            drugB: drugB.id,
-            drugAName: drugA.name,
-            drugBName: drugB.name,
-            mechanism: rule.mechanism,
-            minSpacing: spacing,
-            direction: 'rule_based',
-          });
+          upsertAbsorptionConflict(
+            conflicts,
+            drugA,
+            drugB,
+            rule.mechanism,
+            minBefore,
+            minAfter,
+            'rule_based'
+          );
         }
       }
     }
@@ -134,41 +195,75 @@ export function detectAbsorptionConflicts(drugIds) {
   return conflicts;
 }
 
-/**
- * Find the nearest hour to `preferred` that satisfies all spacing conflicts
- * against already-scheduled drugs. Searches outward from preferred hour.
- */
-function resolveConflictsForHour(preferred, drugId, conflicts, occupiedSlots, wakingStart, wakingEnd) {
-  const drugConflicts = conflicts.filter(
-    (c) => c.drugA === drugId || c.drugB === drugId
+function needsFood(drug) {
+  return (
+    drug.drugClass === 'NSAID' ||
+    drug.id === 'metformin' ||
+    drug.drugClass === 'Calcium Supplement' ||
+    drug.drugClass === 'Iron Supplement' ||
+    drug.drugClass === 'Corticosteroid' ||
+    drug.timingPreference === 'with-food'
   );
+}
 
-  if (drugConflicts.length === 0) return preferred;
+/**
+ * Check whether candidate hour satisfies all directional spacing constraints against occupiedSlots.
+ */
+function isHourConflictFree(candidateHour, drugId, conflicts, occupiedSlots) {
+  for (const conflict of conflicts) {
+    if (conflict.drugA !== drugId && conflict.drugB !== drugId) continue;
 
-  // Build list of [otherSlot, minSpacing] constraints
-  const constraints = [];
-  for (const conflict of drugConflicts) {
-    const otherId = conflict.drugA === drugId ? conflict.drugB : conflict.drugA;
+    const minBefore = conflict.minHoursBefore ?? conflict.minSpacing;
+    const minAfter = conflict.minHoursAfter ?? conflict.minSpacing;
+    const isDrugA = conflict.drugA === drugId;
+    const otherId = isDrugA ? conflict.drugB : conflict.drugA;
     const otherSlots = occupiedSlots.get(otherId) || [];
+
     for (const otherSlot of otherSlots) {
-      constraints.push({ slot: otherSlot, spacing: conflict.minSpacing });
+      const valid = isDrugA
+        ? isDirectionalSpacingValid(candidateHour, otherSlot, minBefore, minAfter)
+        : isDirectionalSpacingValid(otherSlot, candidateHour, minBefore, minAfter);
+      if (!valid) return false;
     }
   }
+  return true;
+}
 
-  if (constraints.length === 0) return preferred;
-
-  // Check if preferred hour already satisfies all constraints
+/**
+ * Find the nearest valid hour to `preferred` that satisfies all directional spacing conflicts
+ * against already-scheduled drugs, trying `preferredCandidates` (e.g. meal slots or pre-dinner)
+ * before searching arbitrary waking hours.
+ */
+function resolveConflictsForHour(
+  preferred,
+  drugId,
+  conflicts,
+  occupiedSlots,
+  wakingStart,
+  wakingEnd,
+  preferredCandidates = [],
+  existingDrugSlots = [],
+  minSelfGap = 0
+) {
   function isValid(hour) {
-    for (const c of constraints) {
-      if (Math.abs(hour - c.slot) < c.spacing) return false;
+    if (hour < wakingStart || hour > wakingEnd) return false;
+    if (minSelfGap > 0) {
+      for (const s of existingDrugSlots) {
+        if (Math.abs(hour - s) < minSelfGap) return false;
+      }
     }
-    return true;
+    return isHourConflictFree(hour, drugId, conflicts, occupiedSlots);
   }
 
   if (isValid(preferred)) return preferred;
 
-  // Search outward for nearest valid hour
-  for (let offset = 1; offset <= 12; offset++) {
+  // Try clinically preferred candidate slots first (e.g., pre-dinner for PPIs, actual meals for food-required meds)
+  for (const cand of preferredCandidates) {
+    if (isValid(cand)) return cand;
+  }
+
+  // Search outward from preferred hour across waking hours
+  for (let offset = 1; offset <= 16; offset++) {
     const above = preferred + offset;
     const below = preferred - offset;
 
@@ -176,76 +271,279 @@ function resolveConflictsForHour(preferred, drugId, conflicts, occupiedSlots, wa
     if (below >= wakingStart && isValid(below)) return below;
   }
 
-  // Fallback: return preferred clamped to waking hours
+  // Fallback without minSelfGap if overly constrained
+  if (minSelfGap > 0) {
+    return resolveConflictsForHour(
+      preferred,
+      drugId,
+      conflicts,
+      occupiedSlots,
+      wakingStart,
+      wakingEnd,
+      preferredCandidates,
+      [],
+      0
+    );
+  }
+
   return Math.max(wakingStart, Math.min(wakingEnd, preferred));
 }
 
 /**
- * Generate optimal time slots for a single drug based on its dosing frequency.
+ * Generate optimal time slots for a single drug based on its dosing frequency,
+ * meal alignment preferences, and directional spacing conflicts.
  */
-function generateDrugSlots(drug, occupiedSlots, conflicts, allDrugs) {
+function generateDrugSlots(drug, occupiedSlots, conflicts, meals, wakingStart, wakingEnd) {
   const slots = [];
   const dosesPerDay = drug.dosesPerDay;
-  const wakingStart = 6;
-  const wakingEnd = 22;
+
+  const breakfast = meals.find((m) => m.name.toLowerCase() === 'breakfast')?.hour ?? 7;
+  const lunch = meals.find((m) => m.name.toLowerCase() === 'lunch')?.hour ?? 12;
+  const dinner = meals.find((m) => m.name.toLowerCase() === 'dinner')?.hour ?? 18;
+  const mealHours = meals.map((m) => m.hour);
 
   // Levothyroxine is always scheduled first at 6 AM (empty stomach).
-  // It has the most restrictive timing, so we anchor it and work around it.
   if (drug.id === 'levothyroxine') {
-    return [6];
+    return [Math.max(wakingStart, 6)];
   }
 
-  // Determine preferred first-dose hour based on drug class
-  let preferredFirstDose = drug.defaultTimes[0] || 8;
+  // Determine preferred first-dose hour and clinical fallback candidates
+  let preferredFirstDose = drug.defaultTimes[0] ?? 8;
+  let firstCandidates = [];
 
   if (drug.drugClass === 'Statin' && dosesPerDay === 1) {
     preferredFirstDose = 20; // Evening
+    firstCandidates = [21, 19, 18, 22];
   } else if (drug.drugClass === 'Proton Pump Inhibitor' && dosesPerDay === 1) {
-    preferredFirstDose = 7; // Before breakfast
+    preferredFirstDose = breakfast; // 30-60 min before breakfast
+    // If morning is blocked (e.g., levothyroxine at 6 AM), prefer 30-60 min before dinner, then before lunch
+    firstCandidates = [dinner - 1, lunch - 1];
+  } else if (needsFood(drug)) {
+    // Prefer actual meal times sorted by proximity to preferredFirstDose
+    firstCandidates = [...mealHours].sort(
+      (a, b) => Math.abs(a - preferredFirstDose) - Math.abs(b - preferredFirstDose)
+    );
+  } else if (drug.timingPreference === 'evening' && dosesPerDay === 1) {
+    preferredFirstDose = 20;
+    firstCandidates = [18, 19, 21, 22];
+  } else if (drug.timingPreference === 'empty-stomach' && dosesPerDay === 1) {
+    preferredFirstDose = 6;
+    firstCandidates = [10, 15, 21];
   }
 
   if (dosesPerDay === 1) {
-    const hour = resolveConflictsForHour(preferredFirstDose, drug.id, conflicts, occupiedSlots, wakingStart, wakingEnd);
+    const hour = resolveConflictsForHour(
+      preferredFirstDose,
+      drug.id,
+      conflicts,
+      occupiedSlots,
+      wakingStart,
+      wakingEnd,
+      firstCandidates
+    );
     slots.push(hour);
   } else if (dosesPerDay === 2) {
-    const interval = 12;
-    let firstDose = resolveConflictsForHour(preferredFirstDose, drug.id, conflicts, occupiedSlots, wakingStart, wakingEnd - interval);
-    firstDose = Math.max(wakingStart, Math.min(wakingEnd - interval, firstDose));
-
-    // Also check second dose against conflicts
-    let secondDose = firstDose + interval;
-    secondDose = resolveConflictsForHour(secondDose, drug.id, conflicts, occupiedSlots, wakingStart, wakingEnd);
-
+    const firstDose = resolveConflictsForHour(
+      preferredFirstDose,
+      drug.id,
+      conflicts,
+      occupiedSlots,
+      wakingStart,
+      wakingEnd,
+      firstCandidates
+    );
     slots.push(firstDose);
+
+    let preferredSecond = drug.defaultTimes[1] ?? Math.min(wakingEnd, firstDose + 12);
+    if (Math.abs(preferredSecond - firstDose) < 4) {
+      preferredSecond = firstDose + 10 <= wakingEnd ? firstDose + 10 : Math.max(wakingStart, firstDose - 10);
+    }
+
+    const secondCandidates = needsFood(drug)
+      ? [...mealHours]
+          .filter((h) => Math.abs(h - firstDose) >= 4)
+          .sort((a, b) => Math.abs(a - preferredSecond) - Math.abs(b - preferredSecond))
+      : [];
+
+    const secondDose = resolveConflictsForHour(
+      preferredSecond,
+      drug.id,
+      conflicts,
+      occupiedSlots,
+      wakingStart,
+      wakingEnd,
+      secondCandidates,
+      slots,
+      4
+    );
     slots.push(secondDose);
   } else if (dosesPerDay === 3) {
     const interval = 6;
-    let firstDose = resolveConflictsForHour(preferredFirstDose, drug.id, conflicts, occupiedSlots, wakingStart, wakingEnd - 2 * interval);
-    firstDose = Math.max(wakingStart, Math.min(wakingEnd - 2 * interval, firstDose));
-
-    const secondDose = resolveConflictsForHour(firstDose + interval, drug.id, conflicts, occupiedSlots, wakingStart, wakingEnd);
-    const thirdDose = resolveConflictsForHour(firstDose + 2 * interval, drug.id, conflicts, occupiedSlots, wakingStart, wakingEnd);
-
+    const firstDose = resolveConflictsForHour(
+      preferredFirstDose,
+      drug.id,
+      conflicts,
+      occupiedSlots,
+      wakingStart,
+      wakingEnd - 2 * interval,
+      firstCandidates
+    );
     slots.push(firstDose);
+
+    const secondPreferred = needsFood(drug) ? lunch : firstDose + interval;
+    const secondCandidates = needsFood(drug)
+      ? [...mealHours].filter((h) => Math.abs(h - firstDose) >= 3)
+      : [];
+    const secondDose = resolveConflictsForHour(
+      secondPreferred,
+      drug.id,
+      conflicts,
+      occupiedSlots,
+      wakingStart,
+      wakingEnd,
+      secondCandidates,
+      slots,
+      3
+    );
     slots.push(secondDose);
+
+    const thirdPreferred = needsFood(drug) ? dinner : secondDose + interval;
+    const thirdCandidates = needsFood(drug)
+      ? [...mealHours].filter((h) => slots.every((s) => Math.abs(h - s) >= 3))
+      : [];
+    const thirdDose = resolveConflictsForHour(
+      thirdPreferred,
+      drug.id,
+      conflicts,
+      occupiedSlots,
+      wakingStart,
+      wakingEnd,
+      thirdCandidates,
+      slots,
+      3
+    );
     slots.push(thirdDose);
   } else if (dosesPerDay === 4) {
     const interval = 5;
-    let firstDose = resolveConflictsForHour(preferredFirstDose, drug.id, conflicts, occupiedSlots, wakingStart, wakingEnd - 3 * interval);
-    firstDose = Math.max(wakingStart, Math.min(wakingEnd - 3 * interval, firstDose));
+    const firstDose = resolveConflictsForHour(
+      preferredFirstDose,
+      drug.id,
+      conflicts,
+      occupiedSlots,
+      wakingStart,
+      wakingEnd - 3 * interval,
+      firstCandidates
+    );
+    slots.push(firstDose);
 
-    for (let i = 0; i < 4; i++) {
-      const doseHour = resolveConflictsForHour(firstDose + i * interval, drug.id, conflicts, occupiedSlots, wakingStart, wakingEnd);
+    for (let i = 1; i < 4; i++) {
+      const doseHour = resolveConflictsForHour(
+        Math.min(wakingEnd, firstDose + i * interval),
+        drug.id,
+        conflicts,
+        occupiedSlots,
+        wakingStart,
+        wakingEnd,
+        [],
+        slots,
+        2
+      );
       slots.push(doseHour);
     }
   }
 
-  return slots.map((h) => Math.max(0, Math.min(23, Math.round(h))));
+  return slots
+    .map((h) => Math.max(0, Math.min(23, Math.round(h))))
+    .sort((a, b) => a - b);
+}
+
+/**
+ * Re-validate and build clinically accurate timing instructions for a dose
+ * given its actual final scheduled hour and meal schedule.
+ */
+function buildDoseInstructions(drug, hour, meals) {
+  const instructions = [];
+  const nearbyMeal = meals.find((m) => Math.abs(m.hour - hour) <= 1);
+  const breakfast = meals.find((m) => m.name.toLowerCase() === 'breakfast');
+  const lunch = meals.find((m) => m.name.toLowerCase() === 'lunch');
+  const dinner = meals.find((m) => m.name.toLowerCase() === 'dinner');
+
+  if (drug.id === 'levothyroxine' || drug.drugClass === 'Thyroid Hormone') {
+    if (!breakfast || hour <= breakfast.hour) {
+      instructions.push('Take on empty stomach with water');
+      instructions.push('Wait 30-60 min before eating');
+    } else {
+      instructions.push('Take on empty stomach with water (3-4 hours after last meal and 30-60 min before eating)');
+    }
+  } else if (drug.drugClass === 'Proton Pump Inhibitor') {
+    if (breakfast && (hour === breakfast.hour || hour === breakfast.hour - 1)) {
+      instructions.push('Take 30-60 min before breakfast');
+    } else if (dinner && hour === dinner.hour - 1) {
+      instructions.push('Take 30-60 min before dinner');
+    } else if (lunch && hour === lunch.hour - 1) {
+      instructions.push('Take 30-60 min before lunch');
+    } else {
+      const upcomingMeal = meals.find((m) => m.hour - hour === 1);
+      if (upcomingMeal) {
+        instructions.push(`Take 30-60 min before ${upcomingMeal.name.toLowerCase()}`);
+      } else {
+        instructions.push('Take 30-60 min before your next meal');
+      }
+    }
+  } else if (drug.drugClass === 'Statin') {
+    if (hour >= 18) {
+      instructions.push('Take in the evening');
+    } else {
+      instructions.push('Take at the same time daily (evening preferred if schedule permits)');
+    }
+  } else if (drug.drugClass === 'Corticosteroid') {
+    if (nearbyMeal && hour < 12) {
+      instructions.push(`Take with food (${nearbyMeal.name.toLowerCase()}) in the morning`);
+    } else if (nearbyMeal) {
+      instructions.push(`Take with food (${nearbyMeal.name.toLowerCase()}; morning preferred if schedule permits)`);
+    } else {
+      instructions.push('Take with food (with a snack or meal; morning preferred if schedule permits)');
+    }
+  } else if (drug.drugClass === 'NSAID') {
+    if (nearbyMeal) {
+      instructions.push(`Take with food (${nearbyMeal.name.toLowerCase()})`);
+    } else {
+      instructions.push('Take with food (with a snack or meal)');
+    }
+  } else if (drug.id === 'metformin') {
+    if (nearbyMeal) {
+      instructions.push(`Take with ${nearbyMeal.name.toLowerCase()}`);
+    } else {
+      instructions.push('Take with a snack or meal to reduce stomach upset');
+    }
+  } else if (drug.drugClass === 'Calcium Supplement' || drug.drugClass === 'Iron Supplement') {
+    if (nearbyMeal) {
+      instructions.push(`Take with food (${nearbyMeal.name.toLowerCase()})`);
+    } else {
+      instructions.push('Take with food (with a snack or meal)');
+    }
+    if (drug.id === 'ferrous-sulfate') {
+      instructions.push('Take with vitamin C for better absorption');
+      instructions.push('May cause constipation');
+    }
+  } else if (drug.timingPreference === 'with-food') {
+    if (nearbyMeal) {
+      instructions.push(`Take with food (${nearbyMeal.name.toLowerCase()})`);
+    } else {
+      instructions.push('Take with food (with a snack or meal)');
+    }
+  } else if (drug.timingPreference === 'empty-stomach') {
+    instructions.push('Take on empty stomach with water');
+  } else if (nearbyMeal) {
+    instructions.push(`Take with ${nearbyMeal.name.toLowerCase()}`);
+  }
+
+  return instructions;
 }
 
 /**
  * Generate a conflict-free 24-hour medication schedule.
- * Uses a greedy algorithm with conflict resolution.
+ * Uses a greedy algorithm with directional conflict resolution and meal-aware timing.
  */
 export function generateSchedule(drugIds, options = {}) {
   const {
@@ -258,9 +556,8 @@ export function generateSchedule(drugIds, options = {}) {
     ],
   } = options;
 
-  const drugs = [...new Set(drugIds)]
-    .map((id) => getMedication(id))
-    .filter(Boolean);
+  const uniqueIds = [...new Set(drugIds)].filter((id) => getMedication(id));
+  const drugs = uniqueIds.map((id) => getMedication(id));
 
   if (drugs.length === 0) {
     return {
@@ -269,20 +566,36 @@ export function generateSchedule(drugIds, options = {}) {
       schedule: [],
       conflicts: [],
       unresolvedConflicts: [],
+      nonTimingMajorInteractions: [],
+      nonTimingWarning: null,
     };
   }
 
-  // Detect all absorption conflicts
-  const conflicts = detectAbsorptionConflicts(drugIds);
+  // Detect all absorption conflicts (timing-resolvable only)
+  const conflicts = detectAbsorptionConflicts(uniqueIds);
+
+  // Detect active non-timing MAJOR/CONTRAINDICATED interactions (cannot be resolved by spacing)
+  const interactionAnalysis = analyzeInteractions(uniqueIds);
+  const nonTimingMajorInteractions = [
+    ...interactionAnalysis.interactions,
+    ...interactionAnalysis.duplicates,
+    ...interactionAnalysis.cypInteractions,
+  ].filter(
+    (item) =>
+      item.severity === SEVERITY.MAJOR &&
+      !(item.tags && item.tags.includes('absorption'))
+  );
+  const nonTimingWarning =
+    nonTimingMajorInteractions.length > 0 ? NON_TIMING_WARNING_TEXT : null;
 
   // Sort drugs by priority (most restrictive first)
-  // Levothyroxine first (very restrictive), then drugs with absorption conflicts,
-  // then drugs with strong timing preferences (PPIs, statins), then rest.
   function timingRestrictiveness(drug) {
-    if (drug.drugClass === 'Proton Pump Inhibitor') return 3; // Must be before meal
-    if (drug.drugClass === 'Statin') return 2; // Strong evening preference
-    if (drug.drugClass === 'Corticosteroid') return 2; // Morning preference
-    if (drug.id === 'metformin') return 1; // With meals
+    if (drug.drugClass === 'Fluoroquinolone Antibiotic') return 4;
+    if (drug.drugClass === 'Tetracycline Antibiotic') return 4;
+    if (drug.drugClass === 'Proton Pump Inhibitor') return 3;
+    if (drug.drugClass === 'Statin') return 2;
+    if (drug.drugClass === 'Corticosteroid') return 2;
+    if (drug.id === 'metformin') return 1;
     return 0;
   }
 
@@ -291,7 +604,7 @@ export function generateSchedule(drugIds, options = {}) {
     if (a.id === 'levothyroxine') return -1;
     if (b.id === 'levothyroxine') return 1;
 
-    // Drugs with more conflicts get scheduled first
+    // Drugs with more absorption conflicts get scheduled first
     const aConflicts = conflicts.filter(
       (c) => c.drugA === a.id || c.drugB === a.id
     ).length;
@@ -306,12 +619,12 @@ export function generateSchedule(drugIds, options = {}) {
     const bRestrict = timingRestrictiveness(b);
     if (aRestrict !== bRestrict) return bRestrict - aRestrict;
 
-    // Drugs with more doses per day are less flexible, schedule them first
+    // Drugs with more doses per day are less flexible
     return b.dosesPerDay - a.dosesPerDay;
   });
 
   const occupiedSlots = new Map(); // drugId -> [hours]
-  const schedule = []; // [{ hour, drugId, drugName, dose, instructions }]
+  const schedule = [];
   const unresolvedConflicts = [];
 
   // Schedule each drug
@@ -320,45 +633,18 @@ export function generateSchedule(drugIds, options = {}) {
       (c) => c.drugA === drug.id || c.drugB === drug.id
     );
 
-    const slots = generateDrugSlots(drug, occupiedSlots, drugConflicts, drugs);
+    const slots = generateDrugSlots(
+      drug,
+      occupiedSlots,
+      drugConflicts,
+      meals,
+      wakeTime,
+      bedTime
+    );
     occupiedSlots.set(drug.id, slots);
 
     for (const hour of slots) {
-      // Determine instructions based on drug properties
-      let instructions = [];
-
-      if (drug.id === 'levothyroxine') {
-        instructions.push('Take on empty stomach with water');
-        instructions.push('Wait 30-60 min before eating');
-      }
-      if (drug.drugClass === 'Proton Pump Inhibitor') {
-        instructions.push('Take 30-60 min before breakfast');
-      }
-      if (drug.drugClass === 'Statin') {
-        instructions.push('Take in the evening');
-      }
-      if (drug.drugClass === 'NSAID') {
-        instructions.push('Take with food');
-      }
-      if (drug.id === 'metformin') {
-        instructions.push('Take with meals');
-      }
-      if (drug.drugClass === 'Corticosteroid') {
-        instructions.push('Take with food in the morning');
-      }
-      if (drug.id === 'ferrous-sulfate') {
-        instructions.push('Take with vitamin C for better absorption');
-        instructions.push('May cause constipation');
-      }
-      if (drug.drugClass === 'Calcium Supplement' || drug.drugClass === 'Iron Supplement') {
-        instructions.push('Take with food');
-      }
-
-      // Check for mealtime alignment
-      const nearbyMeal = meals.find((m) => Math.abs(m.hour - hour) <= 1);
-      if (nearbyMeal && instructions.length === 0) {
-        instructions.push(`Take with ${nearbyMeal.name.toLowerCase()}`);
-      }
+      const instructions = buildDoseInstructions(drug, hour, meals);
 
       schedule.push({
         hour,
@@ -373,15 +659,17 @@ export function generateSchedule(drugIds, options = {}) {
     }
   }
 
-  // Verify no conflicts remain
+  // Verify no directional spacing conflicts remain
   for (const conflict of conflicts) {
     const slotsA = occupiedSlots.get(conflict.drugA) || [];
     const slotsB = occupiedSlots.get(conflict.drugB) || [];
+    const minBefore = conflict.minHoursBefore ?? conflict.minSpacing;
+    const minAfter = conflict.minHoursAfter ?? conflict.minSpacing;
 
     let hasConflict = false;
     for (const slotA of slotsA) {
       for (const slotB of slotsB) {
-        if (Math.abs(slotA - slotB) < conflict.minSpacing) {
+        if (!isDirectionalSpacingValid(slotA, slotB, minBefore, minAfter)) {
           hasConflict = true;
           break;
         }
@@ -402,6 +690,8 @@ export function generateSchedule(drugIds, options = {}) {
     schedule,
     conflicts,
     unresolvedConflicts,
+    nonTimingMajorInteractions,
+    nonTimingWarning,
     drugCount: drugs.length,
     totalDoses: schedule.length,
     wakeTime,
@@ -449,6 +739,8 @@ export function scheduleToJSON(scheduleResult) {
       schedule: scheduleResult.schedule,
       conflicts: scheduleResult.conflicts,
       unresolvedConflicts: scheduleResult.unresolvedConflicts,
+      nonTimingMajorInteractions: scheduleResult.nonTimingMajorInteractions || [],
+      nonTimingWarning: scheduleResult.nonTimingWarning || null,
       disclaimer: 'Educational reference only. Not medical advice. Consult your pharmacist or healthcare provider.',
     },
     null,
@@ -466,6 +758,8 @@ export function scheduleToPrintableHTML(scheduleResult, patientName = '') {
     month: 'long',
     day: 'numeric',
   });
+
+  const nonTimingMajors = scheduleResult.nonTimingMajorInteractions || [];
 
   let html = `<!DOCTYPE html>
 <html lang="en">
@@ -489,8 +783,9 @@ export function scheduleToPrintableHTML(scheduleResult, patientName = '') {
     .instructions { font-size: 13px; color: #444; margin-top: 4px; }
     .warning { background: #fff3cd; border: 1px solid #ffc107; padding: 15px; border-radius: 8px; margin: 20px 0; }
     .warning h3 { color: #856404; margin-top: 0; }
+    .danger { background: #f8d7da; border: 1px solid #dc3545; padding: 15px; border-radius: 8px; margin: 20px 0; }
+    .danger h3 { color: #842029; margin-top: 0; }
     .footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 12px; color: #666; }
-    .conflict { background: #f8d7da; border: 1px solid #dc3545; padding: 15px; border-radius: 8px; margin: 10px 0; }
     @media print {
       body { padding: 0; }
       .no-print { display: none; }
@@ -510,6 +805,18 @@ export function scheduleToPrintableHTML(scheduleResult, patientName = '') {
     </div>
   </div>
 `;
+
+  if (nonTimingMajors.length > 0) {
+    html += `
+  <div class="danger">
+    <h3>Active Major Interactions Not Resolved by Timing</h3>
+    <p>${escapeHtml(scheduleResult.nonTimingWarning || NON_TIMING_WARNING_TEXT)}</p>
+    <ul>
+      ${nonTimingMajors.map((item) => `<li><strong>${escapeHtml(item.drugAName || item.inhibitorName || item.inducerName)}</strong> + <strong>${escapeHtml(item.drugBName || item.substrateName)}</strong>: ${escapeHtml(item.mechanism)}</li>`).join('')}
+    </ul>
+  </div>
+`;
+  }
 
   if (scheduleResult.unresolvedConflicts.length > 0) {
     html += `
@@ -591,7 +898,7 @@ function escapeHtml(str) {
 }
 
 /**
- * Validate a schedule against conflicts
+ * Validate a schedule against directional absorption conflicts
  */
 export function validateSchedule(scheduleResult) {
   const errors = [];
@@ -599,20 +906,36 @@ export function validateSchedule(scheduleResult) {
   for (const conflict of scheduleResult.conflicts) {
     const entriesA = scheduleResult.schedule.filter((e) => e.drugId === conflict.drugA);
     const entriesB = scheduleResult.schedule.filter((e) => e.drugId === conflict.drugB);
+    const minBefore = conflict.minHoursBefore ?? conflict.minSpacing;
+    const minAfter = conflict.minHoursAfter ?? conflict.minSpacing;
 
     for (const a of entriesA) {
       for (const b of entriesB) {
-        const diff = Math.abs(a.hour - b.hour);
-        if (diff < conflict.minSpacing) {
+        const { aBeforeB, aAfterB } = getDirectionalIntervals(a.hour, b.hour);
+
+        if (aBeforeB < minBefore) {
           errors.push({
             type: 'spacing_violation',
+            direction: 'before',
             drugA: conflict.drugAName,
             drugB: conflict.drugBName,
             hourA: a.hour,
             hourB: b.hour,
-            actualSpacing: diff,
-            requiredSpacing: conflict.minSpacing,
-            message: `${conflict.drugAName} at ${a.timeLabel} and ${conflict.drugBName} at ${b.timeLabel} are only ${diff} hours apart. Minimum ${conflict.minSpacing} hours required.`,
+            actualSpacing: aBeforeB,
+            requiredSpacing: minBefore,
+            message: `${conflict.drugAName} at ${a.timeLabel} is only ${aBeforeB} hours before ${conflict.drugBName} at ${b.timeLabel}. Minimum ${minBefore} hours before required.`,
+          });
+        } else if (aAfterB < minAfter) {
+          errors.push({
+            type: 'spacing_violation',
+            direction: 'after',
+            drugA: conflict.drugAName,
+            drugB: conflict.drugBName,
+            hourA: a.hour,
+            hourB: b.hour,
+            actualSpacing: aAfterB,
+            requiredSpacing: minAfter,
+            message: `${conflict.drugAName} at ${a.timeLabel} is only ${aAfterB} hours after ${conflict.drugBName} at ${b.timeLabel}. Minimum ${minAfter} hours after required.`,
           });
         }
       }

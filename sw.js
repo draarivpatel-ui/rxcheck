@@ -1,7 +1,7 @@
 // RxCheck Service Worker
 // Offline-first: caches all app resources on install.
 
-const CACHE_NAME = 'rxcheck-v1';
+const CACHE_NAME = 'rxcheck-v2';
 const APP_SHELL = [
   './',
   './index.html',

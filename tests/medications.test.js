@@ -7,6 +7,11 @@ import {
   getMedication,
   searchMedications,
   getMedicationCount,
+  addCustomMedication,
+  removeCustomMedication,
+  clearCustomMedications,
+  getCustomMedications,
+  getAvailableDrugClasses,
   CYP_ENZYMES,
   DRUG_CLASSES,
 } from '../src/data/medications.js';
@@ -375,5 +380,65 @@ describe('Medications Database', () => {
     for (const med of MEDICATIONS) {
       assert.ok(med.typicalDose.length > 0, `${med.id} has empty typicalDose`);
     }
+  });
+
+  test('omeprazole does not treat CYP2C19 clopidogrel interaction as an absorptionNote', () => {
+    const omeprazole = getMedication('omeprazole');
+    const hasClopidogrelNote = omeprazole.absorptionNotes.some((note) =>
+      note.interactsWith.includes('clopidogrel')
+    );
+    assert.equal(hasClopidogrelNote, false, 'Clopidogrel is a metabolic CYP2C19 interaction, not absorption');
+  });
+
+  test('ciprofloxacin absorptionNote specifies directional spacing (2h before / 6h after)', () => {
+    const cipro = getMedication('ciprofloxacin');
+    assert.ok(cipro.absorptionNotes.length >= 1);
+    const note = cipro.absorptionNotes[0];
+    assert.equal(note.minHoursBefore, 2);
+    assert.equal(note.minHoursAfter, 6);
+  });
+});
+
+describe('Custom Medication Management', () => {
+  test('getAvailableDrugClasses returns sorted classes including NSAID and Tetracycline Antibiotic', () => {
+    const classes = getAvailableDrugClasses();
+    assert.ok(classes.includes(DRUG_CLASSES.NSAID));
+    assert.ok(classes.includes(DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE));
+    assert.ok(classes.length >= 20);
+  });
+
+  test('addCustomMedication creates, retrieves, and removes custom medication', () => {
+    clearCustomMedications();
+    const custom = addCustomMedication({
+      name: 'Celecoxib',
+      drugClass: DRUG_CLASSES.NSAID,
+      typicalDose: '200 mg',
+      dosesPerDay: 2,
+      timingPreference: 'with-food',
+    });
+    assert.ok(custom);
+    assert.equal(custom.isCustom, true);
+    assert.equal(custom.name, 'Celecoxib');
+    assert.equal(custom.drugClass, DRUG_CLASSES.NSAID);
+    assert.equal(custom.typicalDose, '200 mg');
+    assert.equal(custom.dosesPerDay, 2);
+    assert.deepEqual(getMedication(custom.id), custom);
+    assert.equal(getCustomMedications().length, 1);
+
+    assert.equal(removeCustomMedication(custom.id), true);
+    assert.equal(getMedication(custom.id), null);
+    assert.equal(getCustomMedications().length, 0);
+  });
+
+  test('addCustomMedication returns null for blank name', () => {
+    assert.equal(addCustomMedication({ name: '   ' }), null);
+  });
+
+  test('addCustomMedication does not alter built-in MEDICATIONS count', () => {
+    clearCustomMedications();
+    const before = getMedicationCount();
+    addCustomMedication({ name: 'Doxycycline', drugClass: DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE });
+    assert.equal(getMedicationCount(), before);
+    clearCustomMedications();
   });
 });

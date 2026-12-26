@@ -46,7 +46,7 @@ export const DRUG_CLASSES = {
 // qtRisk: 0 (none) | 1 (low) | 2 (moderate) | 3 (high)
 // bleedingRisk: 0 | 1 | 2 | 3
 // serotonergicLoad: 0 | 1 | 2 | 3
-// absorptionNotes: array of { interactsWith: [drugIds or classes], mechanism, spacing: hours }
+// absorptionNotes: array of { interactsWith: [drugIds or classes], mechanism, spacing: hours, minHoursBefore?: hours, minHoursAfter?: hours }
 // duplicatesWith: array of drug classes that represent duplicate therapy
 // notes: string
 
@@ -410,14 +410,18 @@ export const MEDICATIONS = [
     serotonergicLoad: 0,
     absorptionNotes: [
       {
-        interactsWith: ['calcium-carbonate', 'ferrous-sulfate', 'calcium', 'iron'],
+        interactsWith: ['calcium-carbonate', 'ferrous-sulfate', 'calcium', 'iron', DRUG_CLASSES.CALCIUM, DRUG_CLASSES.IRON],
         mechanism: 'Calcium and iron bind levothyroxine in the gut, reducing absorption by up to 40%.',
         spacing: 4,
+        minHoursBefore: 4,
+        minHoursAfter: 4,
       },
       {
         interactsWith: [DRUG_CLASSES.ANTACID, DRUG_CLASSES.PPI],
         mechanism: 'Altered gastric pH reduces levothyroxine dissolution and absorption.',
         spacing: 4,
+        minHoursBefore: 4,
+        minHoursAfter: 4,
       },
     ],
     duplicatesWith: [DRUG_CLASSES.LEVOTHYROXINE],
@@ -442,11 +446,22 @@ export const MEDICATIONS = [
         interactsWith: ['levothyroxine'],
         mechanism: 'Calcium binds levothyroxine, reducing absorption.',
         spacing: 4,
+        minHoursBefore: 4,
+        minHoursAfter: 4,
       },
       {
-        interactsWith: [DRUG_CLASSES.FLUOROQUINOLONE, DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE],
-        mechanism: 'Calcium chelates fluoroquinolones and tetracyclines, reducing antibiotic absorption.',
+        interactsWith: [DRUG_CLASSES.FLUOROQUINOLONE],
+        mechanism: 'Calcium chelates fluoroquinolones, reducing antibiotic absorption.',
         spacing: 2,
+        minHoursBefore: 2,
+        minHoursAfter: 2,
+      },
+      {
+        interactsWith: [DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE],
+        mechanism: 'Calcium chelates tetracyclines, reducing antibiotic absorption.',
+        spacing: 4,
+        minHoursBefore: 4,
+        minHoursAfter: 2,
       },
     ],
     duplicatesWith: [DRUG_CLASSES.CALCIUM],
@@ -469,16 +484,29 @@ export const MEDICATIONS = [
         interactsWith: ['levothyroxine'],
         mechanism: 'Iron binds levothyroxine, reducing absorption significantly.',
         spacing: 4,
+        minHoursBefore: 4,
+        minHoursAfter: 4,
       },
       {
-        interactsWith: [DRUG_CLASSES.FLUOROQUINOLONE, DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE],
-        mechanism: 'Iron chelates fluoroquinolones and tetracyclines.',
+        interactsWith: [DRUG_CLASSES.FLUOROQUINOLONE],
+        mechanism: 'Iron chelates fluoroquinolones, reducing antibiotic absorption.',
         spacing: 2,
+        minHoursBefore: 2,
+        minHoursAfter: 2,
+      },
+      {
+        interactsWith: [DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE],
+        mechanism: 'Iron chelates tetracyclines, reducing antibiotic absorption.',
+        spacing: 4,
+        minHoursBefore: 4,
+        minHoursAfter: 2,
       },
       {
         interactsWith: [DRUG_CLASSES.ANTACID, DRUG_CLASSES.PPI],
         mechanism: 'Reduced stomach acid decreases iron absorption.',
         spacing: 2,
+        minHoursBefore: 2,
+        minHoursAfter: 2,
       },
     ],
     duplicatesWith: [DRUG_CLASSES.IRON],
@@ -514,14 +542,25 @@ export const MEDICATIONS = [
     serotonergicLoad: 0,
     absorptionNotes: [
       {
-        interactsWith: [DRUG_CLASSES.FLUOROQUINOLONE, DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE],
-        mechanism: 'Magnesium chelates fluoroquinolones and tetracyclines.',
+        interactsWith: [DRUG_CLASSES.FLUOROQUINOLONE],
+        mechanism: 'Magnesium chelates fluoroquinolones, reducing antibiotic absorption.',
         spacing: 2,
+        minHoursBefore: 2,
+        minHoursAfter: 2,
+      },
+      {
+        interactsWith: [DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE],
+        mechanism: 'Magnesium chelates tetracyclines, reducing antibiotic absorption.',
+        spacing: 4,
+        minHoursBefore: 4,
+        minHoursAfter: 2,
       },
       {
         interactsWith: ['levothyroxine'],
         mechanism: 'Magnesium can bind levothyroxine.',
         spacing: 4,
+        minHoursBefore: 4,
+        minHoursAfter: 4,
       },
     ],
     duplicatesWith: [DRUG_CLASSES.ANTACID],
@@ -559,14 +598,18 @@ export const MEDICATIONS = [
     serotonergicLoad: 0,
     absorptionNotes: [
       {
-        interactsWith: ['clopidogrel'],
-        mechanism: 'Omeprazole inhibits CYP2C19, reducing clopidogrel activation and efficacy.',
-        spacing: 12,
+        interactsWith: ['levothyroxine'],
+        mechanism: 'Reduced gastric acid decreases levothyroxine dissolution and absorption.',
+        spacing: 4,
+        minHoursBefore: 4,
+        minHoursAfter: 4,
       },
       {
-        interactsWith: ['levothyroxine', 'ferrous-sulfate'],
-        mechanism: 'Reduced gastric acid decreases absorption of levothyroxine and iron.',
-        spacing: 4,
+        interactsWith: ['ferrous-sulfate'],
+        mechanism: 'Reduced gastric acid decreases iron absorption.',
+        spacing: 2,
+        minHoursBefore: 2,
+        minHoursAfter: 2,
       },
     ],
     duplicatesWith: [DRUG_CLASSES.PPI],
@@ -650,9 +693,25 @@ export const MEDICATIONS = [
     serotonergicLoad: 0,
     absorptionNotes: [
       {
-        interactsWith: [DRUG_CLASSES.FLUOROQUINOLONE, DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE, 'levothyroxine'],
-        mechanism: 'Calcium chelates several medications, reducing absorption.',
+        interactsWith: ['levothyroxine'],
+        mechanism: 'Calcium binds levothyroxine, reducing absorption.',
         spacing: 4,
+        minHoursBefore: 4,
+        minHoursAfter: 4,
+      },
+      {
+        interactsWith: [DRUG_CLASSES.FLUOROQUINOLONE],
+        mechanism: 'Calcium antacids chelate fluoroquinolones, reducing absorption.',
+        spacing: 2,
+        minHoursBefore: 2,
+        minHoursAfter: 2,
+      },
+      {
+        interactsWith: [DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE],
+        mechanism: 'Calcium antacids chelate tetracyclines, reducing absorption.',
+        spacing: 4,
+        minHoursBefore: 4,
+        minHoursAfter: 2,
       },
     ],
     duplicatesWith: [DRUG_CLASSES.ANTACID, DRUG_CLASSES.CALCIUM],
@@ -693,6 +752,8 @@ export const MEDICATIONS = [
         interactsWith: [DRUG_CLASSES.ANTACID],
         mechanism: 'Antacids reduce azithromycin absorption.',
         spacing: 2,
+        minHoursBefore: 2,
+        minHoursAfter: 2,
       },
     ],
     duplicatesWith: [DRUG_CLASSES.MACROLIDE],
@@ -715,6 +776,8 @@ export const MEDICATIONS = [
         interactsWith: [DRUG_CLASSES.ANTACID, DRUG_CLASSES.CALCIUM, DRUG_CLASSES.IRON, 'calcium-carbonate', 'ferrous-sulfate', 'magnesium-oxide', 'calcium-antacid'],
         mechanism: 'Divalent/trivalent cations (Ca, Fe, Mg, Al) chelate ciprofloxacin, reducing absorption by up to 90%.',
         spacing: 2,
+        minHoursBefore: 2,
+        minHoursAfter: 6,
       },
     ],
     duplicatesWith: [DRUG_CLASSES.FLUOROQUINOLONE],
@@ -737,6 +800,8 @@ export const MEDICATIONS = [
         interactsWith: [DRUG_CLASSES.ANTACID, DRUG_CLASSES.CALCIUM, DRUG_CLASSES.IRON, 'calcium-carbonate', 'ferrous-sulfate', 'magnesium-oxide', 'calcium-antacid'],
         mechanism: 'Cations chelate levofloxacin, reducing absorption.',
         spacing: 2,
+        minHoursBefore: 2,
+        minHoursAfter: 2,
       },
     ],
     duplicatesWith: [DRUG_CLASSES.FLUOROQUINOLONE],
@@ -925,6 +990,8 @@ export const MEDICATIONS = [
         interactsWith: [DRUG_CLASSES.ANTACID],
         mechanism: 'Antacids reduce gabapentin absorption.',
         spacing: 2,
+        minHoursBefore: 2,
+        minHoursAfter: 2,
       },
     ],
     duplicatesWith: [DRUG_CLASSES.ANTICONVULSANT],
@@ -1038,8 +1105,155 @@ export const MEDICATIONS_BY_CLASS = MEDICATIONS.reduce((acc, m) => {
   return acc;
 }, {});
 
+const CUSTOM_MEDICATIONS_BY_ID = new Map();
+
+const CLASS_DUPLICATE_MAP = {
+  [DRUG_CLASSES.NSAID]: [DRUG_CLASSES.NSAID, DRUG_CLASSES.ANTIPLATELET],
+  [DRUG_CLASSES.ANTICOAGULANT]: [DRUG_CLASSES.ANTICOAGULANT, DRUG_CLASSES.ANTIPLATELET],
+  [DRUG_CLASSES.ANTIPLATELET]: [DRUG_CLASSES.ANTIPLATELET, DRUG_CLASSES.ANTICOAGULANT, DRUG_CLASSES.NSAID],
+  [DRUG_CLASSES.SSRI]: [DRUG_CLASSES.SSRI, DRUG_CLASSES.SNRI],
+  [DRUG_CLASSES.SNRI]: [DRUG_CLASSES.SSRI, DRUG_CLASSES.SNRI],
+  [DRUG_CLASSES.H2_BLOCKER]: [DRUG_CLASSES.H2_BLOCKER, DRUG_CLASSES.PPI],
+  [DRUG_CLASSES.ANTACID]: [DRUG_CLASSES.ANTACID, DRUG_CLASSES.CALCIUM],
+};
+
+function buildCustomAbsorptionNotes(drugClass) {
+  if (drugClass === DRUG_CLASSES.ANTIBIOTIC_TETRACYCLINE) {
+    return [
+      {
+        interactsWith: [DRUG_CLASSES.ANTACID, DRUG_CLASSES.CALCIUM, DRUG_CLASSES.IRON, 'calcium-carbonate', 'ferrous-sulfate', 'magnesium-oxide', 'calcium-antacid'],
+        mechanism: 'Divalent/trivalent cations chelate tetracyclines, reducing antibiotic absorption.',
+        spacing: 2,
+        minHoursBefore: 2,
+        minHoursAfter: 4,
+      },
+    ];
+  }
+  if (drugClass === DRUG_CLASSES.FLUOROQUINOLONE) {
+    return [
+      {
+        interactsWith: [DRUG_CLASSES.ANTACID, DRUG_CLASSES.CALCIUM, DRUG_CLASSES.IRON, 'calcium-carbonate', 'ferrous-sulfate', 'magnesium-oxide', 'calcium-antacid'],
+        mechanism: 'Divalent/trivalent cations chelate fluoroquinolones, reducing antibiotic absorption.',
+        spacing: 2,
+        minHoursBefore: 2,
+        minHoursAfter: 6,
+      },
+    ];
+  }
+  if (drugClass === DRUG_CLASSES.LEVOTHYROXINE) {
+    return [
+      {
+        interactsWith: [DRUG_CLASSES.CALCIUM, DRUG_CLASSES.IRON, DRUG_CLASSES.ANTACID, DRUG_CLASSES.PPI],
+        mechanism: 'Calcium, iron, and gastric acid reducers impair thyroid hormone absorption.',
+        spacing: 4,
+        minHoursBefore: 4,
+        minHoursAfter: 4,
+      },
+    ];
+  }
+  return [];
+}
+
+function defaultTimesForCustom(dosesPerDay, timingPreference) {
+  if (dosesPerDay === 1) {
+    if (timingPreference === 'empty-stomach') return [6];
+    if (timingPreference === 'evening') return [20];
+    return [8];
+  }
+  if (dosesPerDay === 2) {
+    return timingPreference === 'with-food' ? [8, 18] : [8, 20];
+  }
+  if (dosesPerDay === 3) {
+    return timingPreference === 'with-food' ? [7, 12, 18] : [8, 14, 20];
+  }
+  return [8, 12, 16, 20];
+}
+
+export function getAvailableDrugClasses() {
+  const classes = new Set([
+    ...Object.values(DRUG_CLASSES),
+    ...MEDICATIONS.map((m) => m.drugClass),
+  ]);
+  return [...classes].sort();
+}
+
+export function addCustomMedication({
+  name,
+  drugClass = 'Other / Custom',
+  typicalDose = 'As directed',
+  dosesPerDay = 1,
+  timingPreference = 'any',
+}) {
+  const cleanName = String(name || '').trim();
+  if (!cleanName) return null;
+
+  const cleanClass = String(drugClass || '').trim() || 'Other / Custom';
+  const cleanDose = String(typicalDose || '').trim() || 'As directed';
+  const doses = Math.max(1, Math.min(4, parseInt(dosesPerDay, 10) || 1));
+  const validPrefs = ['any', 'morning', 'evening', 'with-food', 'empty-stomach'];
+  const pref = validPrefs.includes(timingPreference) ? timingPreference : 'any';
+
+  const slug = cleanName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'med';
+
+  let id = `custom-${slug}`;
+  let suffix = 2;
+  while (MEDICATIONS_BY_ID[id] || CUSTOM_MEDICATIONS_BY_ID.has(id)) {
+    id = `custom-${slug}-${suffix++}`;
+  }
+
+  const duplicatesWith = cleanClass === 'Other / Custom'
+    ? []
+    : (CLASS_DUPLICATE_MAP[cleanClass] || [cleanClass]);
+
+  const bleedingRisk = cleanClass === DRUG_CLASSES.ANTICOAGULANT ? 3
+    : (cleanClass === DRUG_CLASSES.NSAID || cleanClass === DRUG_CLASSES.ANTIPLATELET) ? 2
+    : (cleanClass === DRUG_CLASSES.SSRI || cleanClass === DRUG_CLASSES.SNRI || cleanClass === DRUG_CLASSES.CORTICOSTEROID) ? 1
+    : 0;
+
+  const serotonergicLoad = (cleanClass === DRUG_CLASSES.SSRI || cleanClass === DRUG_CLASSES.SNRI) ? 3
+    : cleanClass === DRUG_CLASSES.TRIPTAN ? 2
+    : 0;
+
+  const customMed = {
+    id,
+    name: cleanName,
+    generic: cleanName.toLowerCase(),
+    drugClass: cleanClass,
+    typicalDose: cleanDose,
+    dosesPerDay: doses,
+    defaultTimes: defaultTimesForCustom(doses, pref),
+    timingPreference: pref,
+    cypRoles: {},
+    qtRisk: 0,
+    bleedingRisk,
+    serotonergicLoad,
+    absorptionNotes: buildCustomAbsorptionNotes(cleanClass),
+    duplicatesWith,
+    notes: 'Custom user-entered medication. Interactions checked by selected drug class only; verify with your pharmacist.',
+    isCustom: true,
+  };
+
+  CUSTOM_MEDICATIONS_BY_ID.set(id, customMed);
+  return customMed;
+}
+
+export function removeCustomMedication(id) {
+  return CUSTOM_MEDICATIONS_BY_ID.delete(id);
+}
+
+export function clearCustomMedications() {
+  CUSTOM_MEDICATIONS_BY_ID.clear();
+}
+
+export function getCustomMedications() {
+  return [...CUSTOM_MEDICATIONS_BY_ID.values()];
+}
+
 export function getMedication(id) {
-  return MEDICATIONS_BY_ID[id] || null;
+  return MEDICATIONS_BY_ID[id] || CUSTOM_MEDICATIONS_BY_ID.get(id) || null;
 }
 
 export function searchMedications(query) {
